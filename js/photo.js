@@ -741,7 +741,7 @@ const FX={
   blink:(x,s,t)=>{if(Math.sin(TAU*t*2)>-.4)x.drawImage(s,0,0)},
   pulse:(x,s,t,W,H,k)=>{const c=1+.12*k*Math.sin(TAU*t);tr(x,s,W,H,{sx:c,sy:c})},
   heartbeat:(x,s,t,W,H,k)=>{const b=Math.exp(-(((t-.15)/.06)**2))+.7*Math.exp(-(((t-.38)/.06)**2)),c=1+.18*k*b;tr(x,s,W,H,{sx:c,sy:c})},
-  zoom:(x,s,t,W,H,k)=>{const e=.5-.5*Math.cos(TAU*t),c=1+.35*k*e;tr(x,s,W,H,{sx:c,sy:c,dx:-W*.06*k*e,dy:-H*.03*k*e})},
+  zoom:(x,s,t,W,H,k)=>{const e=.5-.5*Math.cos(TAU*t),c=1+.35*k*e;tr(x,s,W,H,{sx:c,sy:c})},
   shake:(x,s,t,W,H,k)=>tr(x,s,W,H,{dx:W*.035*k*Math.sin(TAU*t*6),dy:H*.03*k*Math.cos(TAU*t*9),r:.05*k*Math.sin(TAU*t*5),sx:1.06,sy:1.06}),
   spin:(x,s,t,W,H,k)=>{const c=1-.3*k;tr(x,s,W,H,{r:TAU*t,sx:c,sy:c})},
   flip:(x,s,t,W,H)=>{let c=Math.cos(TAU*t);if(Math.abs(c)<.02)c=c<0?-.02:.02;tr(x,s,W,H,{sx:c})},

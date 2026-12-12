@@ -149,7 +149,7 @@ function drawFrame(t){
     if(sw&&(c.kind!=='video'||src.readyState>=2)){
       x.save();x.globalAlpha=clamp(a,0,1);if(FILTER_OK&&c.look)x.filter=lookF(c.look);
       let k=(c.fit==='fit'?Math.min:Math.max)(W/sw,H/sh),ox=0,oy=0;
-      if(c.kind==='image'&&c.kb){const p=lt/L;k*=1+.12*p;ox=-W*.03*p;oy=-H*.02*p}
+      if(c.kind==='image'&&c.kb){k*=1+.12*lt/L}
       x.drawImage(src,(W-sw*k)/2+ox,(H-sh*k)/2+oy,sw*k,sh*k);x.restore();
     }
   }
