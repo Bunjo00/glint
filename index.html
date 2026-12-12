@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Glint photo and GIF studio</title>
-<meta name="claude:search" content="Glint is a browser photo editor and GIF maker. Open a photo to adjust light and color, apply filter looks, remove or replace the background, add meme-style text, crop and rotate, then save it. It also turns a still photo into an animated GIF with effects like pulse, shake, glitch, rainbow and snow, builds slideshow GIFs from several photos, and converts video clips to GIFs. A dark, simple app with the picture in the middle and a tabbed tool panel at the side.">
+<meta name="claude:search" content="Glint is a browser photo editor and GIF maker. Open one or many photos to adjust light and color, apply edits to all of them at once, apply filter looks, remove or replace the background, add meme-style text, crop and rotate, then save it. It also turns a still photo into an animated GIF with effects like pulse, shake, glitch, rainbow and snow, builds slideshow GIFs from several photos, and converts video clips to GIFs. A dark, simple app with the picture in the middle and a tabbed tool panel at the side.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Permanent+Marker&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -36,17 +36,29 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1
 </style>
 <header>
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ff5a36"/><path d="M16 6l2.6 7.4L26 16l-7.4 2.6L16 26l-2.6-7.4L6 16l7.4-2.6z" fill="#fff"/></svg><span class="bt">Glint</span> <small>photo &amp; GIF studio</small></div>
-  <button class="btn" id="openBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3M12 4v12M7 9l5-5 5 5"/></svg><span class="hide-s">Open</span></button>
+  <button class="btn" id="openBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3M12 4v12M7 9l5-5 5 5"/></svg><span class="hide-s">Add photos</span></button>
   <button class="btn icon" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/></svg></button>
   <button class="btn icon" id="redoBtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/></svg></button>
   <button class="btn" id="cmpBtn" title="Hold to see the photo without filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 5h14v14H5z"/></svg><span class="hide-s">Before</span></button>
   <button class="btn pri" id="saveBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save</button>
-  <input type="file" id="file" accept="image/*" hidden>
+  <input type="file" id="file" accept="image/*" multiple hidden>
 </header>
 
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) 370px;min-height:0}
-#stage{position:relative;display:flex;align-items:center;justify-content:center;padding:22px 22px 54px;background:var(--stage);min-height:0;overflow:hidden}
+.left{display:flex;flex-direction:column;min-height:0;background:var(--stage)}
+#stage{position:relative;display:flex;align-items:center;justify-content:center;padding:22px 22px 54px;background:var(--stage);min-height:0;overflow:hidden;flex:1}
+#stripBar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel);flex:none}
+#strip{display:flex;gap:8px;overflow-x:auto;flex:1;padding:3px 2px;scrollbar-width:thin}
+.th{position:relative;flex:none;width:64px;height:64px;border-radius:10px;border:2px solid transparent;padding:0;background:var(--soft);cursor:pointer;overflow:hidden}
+.th canvas{width:100%;height:100%;object-fit:cover;display:block}
+.th.on{border-color:var(--acc)}
+.th .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:13px;line-height:22px;text-align:center;display:none}
+.th:hover .x,.th.on .x{display:block}
+.th.add{border:2px dashed var(--line);font-size:28px;color:var(--mute);display:flex;align-items:center;justify-content:center}
+#stripBar .btn{flex:none}
+#stripN{font-size:14px;color:var(--mute);flex:none}
+@media(max-width:600px){#stripN{display:none}}
 #view{max-width:100%;max-height:100%;touch-action:none;background:repeating-conic-gradient(light-dark(#d4d1ca,#26282e) 0 25%,light-dark(#f7f6f3,#1b1c21) 0 50%) 0 0/22px 22px;box-shadow:0 10px 40px rgba(0,0,0,.28);border-radius:3px}
 #vid{max-width:100%;max-height:100%;display:none;border-radius:6px;background:#000}
 #msg{display:none;text-align:center;max-width:380px;color:var(--mute)}
@@ -65,7 +77,7 @@ aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-h
 .tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
 .pane{overflow:auto;padding:16px 18px 26px;flex:1;display:none}
 .pane.on{display:block}
-@media(max-width:860px){body{height:auto;min-height:100dvh}main{grid-template-columns:1fr}#stage{height:58vh;min-height:320px}aside{border-left:0;border-top:1px solid var(--line)}.pane{overflow:visible}}
+@media(max-width:860px){body{height:auto;min-height:100dvh}main{grid-template-columns:1fr}#stage{height:52vh;min-height:300px;flex:none}aside{border-left:0;border-top:1px solid var(--line)}.pane{overflow:visible}}
 h3{font-size:14px;font-weight:600;color:var(--mute);margin:20px 0 10px}
 h3:first-child{margin-top:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -104,6 +116,7 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 .big{width:100%;min-height:50px;font-size:17px}
 </style>
 <main>
+  <div class="left">
   <section id="stage">
     <canvas id="view" width="10" height="10" aria-label="Photo preview"></canvas>
     <video id="vid" muted playsinline controls loop></video>
@@ -111,6 +124,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
     <div id="hint"></div>
     <div id="busy" role="status"><div id="busyT">Working…</div><div class="bar"><i id="busyBar"></i></div><button class="btn" id="busyCancel">Cancel</button></div>
   </section>
+  <div id="stripBar"><span id="stripN"></span><div id="strip" aria-label="Your photos"></div><button class="btn pri" id="allBtn">Apply to all</button></div>
+  </div>
 
   <aside>
     <nav class="tabs" id="tabs">
@@ -140,6 +155,7 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
         <h3 style="margin-top:0">Remove background with AI</h3>
         <div class="row" style="margin-bottom:10px"><select id="aiModel" style="flex:1"><option value="medium">Best quality</option><option value="small">Faster</option></select></div>
         <button class="btn pri" id="aiBtn">Remove background</button>
+        <button class="btn" id="aiAll" style="margin-top:8px">Remove from all photos</button>
         <p class="note" id="aiNote">Runs on your device. First use downloads the AI model (about 40 MB).</p>
       </div>
       <div class="card">
@@ -224,7 +240,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
       </div>
 
       <div id="g-frames" style="display:none">
-        <div class="row" style="margin-top:14px"><button class="btn" id="frAdd">Add photos…</button><button class="btn" id="frCur">Add current photo</button></div>
+        <div class="row" style="margin-top:14px"><button class="btn pri" id="frAll">Use all my edited photos</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn" id="frAdd">Add photos…</button><button class="btn" id="frCur">Add current photo</button></div>
         <input type="file" id="frFile" accept="image/*" multiple hidden>
         <div class="frames" id="frList"></div>
         <div class="grid2">
@@ -277,6 +294,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 <div class="modal" id="exp" role="dialog" aria-modal="true" aria-labelledby="expH">
   <div class="box">
     <h2 id="expH">Save photo</h2>
+    <div id="escopeW"><h3>Which photos</h3>
+    <div class="chips" id="escope" style="grid-template-columns:repeat(2,1fr)"><button class="chip on" data-s="one">This photo</button><button class="chip" data-s="all" id="escAll">All photos</button></div></div>
     <h3>Format</h3>
     <div class="chips" id="efmt" style="grid-template-columns:repeat(3,1fr)"><button class="chip on" data-f="png">PNG</button><button class="chip" data-f="jpg">JPG</button><button class="chip" data-f="webp">WebP</button></div>
     <p class="note" id="efmtN">PNG keeps transparent backgrounds.</p>
@@ -286,6 +305,17 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
     <label class="field" style="margin-top:8px">File name<input class="inp" id="ename" value="glint-photo"></label>
     <div class="row" style="margin-top:16px"><button class="btn" id="eCopy">Copy image</button><button class="btn pri" id="eSave">Save</button></div>
     <div class="row" style="margin-top:8px"><button class="btn" data-close>Close</button></div>
+  </div>
+</div>
+<div class="modal" id="allM" role="dialog" aria-modal="true" aria-labelledby="allH">
+  <div class="box">
+    <h2 id="allH">Apply to all photos</h2>
+    <p class="note" style="margin:0 0 12px">Copy this photo's edits onto every other photo. You can still undo on each photo.</p>
+    <label class="chk"><input type="checkbox" id="allAdj" checked> Filters and adjustments</label>
+    <label class="chk"><input type="checkbox" id="allTxt"> Text</label>
+    <label class="chk"><input type="checkbox" id="allBg"> New background</label>
+    <label class="chk"><input type="checkbox" id="allCut"> Remove solid background</label>
+    <div class="row" style="margin-top:16px"><button class="btn" data-close>Cancel</button><button class="btn pri" id="allGo">Apply</button></div>
   </div>
 </div>
 <div class="modal" id="res" role="dialog" aria-modal="true" aria-labelledby="resH">
@@ -309,7 +339,8 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
 const store={get(k,d){try{const v=localStorage.getItem('glint.'+k);return v==null?d:v}catch{return d}},set(k,v){try{localStorage.setItem('glint.'+k,v)}catch{}}};
 
 /* ---------- state ---------- */
-const A0={bright:0,contrast:0,sat:0,hue:0,warm:0,sepia:0,fade:0,vig:0,grain:0,blur:0,pixel:0,invert:0};
+const A0={bright:0,contrast:0,shadow:0,hilite:0,sat:0,hue:0,warm:0,sharp:0,sepia:0,fade:0,vig:0,grain:0,blur:0,pixel:0,invert:0};
+let docs=[],cur=-1;
 let base=null,pristine=null,baseVer=0,adj={...A0},bg={mode:'none',c1:'#ff5a36',c2:'#2747d8',img:null},texts=[],sel=-1;
 let hist=[],fut=[],isSample=false,tab='adjust',tool='move',gsrc='animate',fx='pulse',compareOn=false,busy=false,cancel=false;
 let crop={x:0,y:0,w:1,h:1},cropAR=0,photos=[],framesVer=0;
@@ -333,13 +364,19 @@ function matrixFor(a){
   if(a.invert)M=mul([-1,0,0,255,0,-1,0,255,0,0,-1,255],M);
   return M;
 }
-function pix(x,w,h,M,vig,grain,seed){
+function toneLut(s,hl){
+  if(!s&&!hl)return null;const L=new Float32Array(256);s/=100;hl/=100;
+  for(let v=0;v<256;v++){const x=v/255,y=x+s*.5*(1-x)**2*(1-(1-x)**6)+hl*.5*x*x*(1-x**6)*(hl<0?1.4:1);L[v]=Math.min(255,Math.max(0,y*255))}
+  return L;
+}
+function pix(x,w,h,M,vig,grain,seed,lut){
   const id=x.getImageData(0,0,w,h),d=id.data,ident=isI(M),cxp=w/2||1,cyp=h/2||1,vk=vig/100,gk=grain/100*70;
   let rs=(seed||1)>>>0;
   const [m0,m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11]=M;
   for(let y=0;y<h;y++){const dy=(y-cyp)/cyp;for(let xx=0;xx<w;xx++){const i=(y*w+xx)*4;if(d[i+3]===0)continue;
     let r=d[i],g=d[i+1],b=d[i+2];
     if(!ident){const nr=m0*r+m1*g+m2*b+m3,ng=m4*r+m5*g+m6*b+m7,nb=m8*r+m9*g+m10*b+m11;r=nr;g=ng;b=nb}
+    if(lut){r=lut[r<0?0:r>255?255:r|0];g=lut[g<0?0:g>255?255:g|0];b=lut[b<0?0:b>255?255:b|0]}
     if(vk){const dx=(xx-cxp)/cxp,dd=(dx*dx+dy*dy)/2;const t=dd<.18?0:Math.min(1,(dd-.18)/.82);const f=1-vk*.85*t*t*(3-2*t);r*=f;g*=f;b*=f}
     if(gk){rs=(Math.imul(rs,1664525)+1013904223)>>>0;const n=((rs>>>24)/255-.5)*gk;r+=n;g+=n;b+=n}
     d[i]=r;d[i+1]=g;d[i+2]=b}}
@@ -358,8 +395,9 @@ function blurC(src,r){
 function layer(src,w,h,a,seed=7){
   let c=cv(w,h),x=cx(c);x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);w=c.width;h=c.height;
   if(a.pixel>0){const bs=Math.max(2,Math.round(a.pixel/100*Math.max(w,h)/16)),s=cv(Math.ceil(w/bs),Math.ceil(h/bs));cx(s).drawImage(c,0,0,s.width,s.height);x.clearRect(0,0,w,h);x.imageSmoothingEnabled=false;x.drawImage(s,0,0,w,h);x.imageSmoothingEnabled=true}
+  if(a.sharp>0){const b=blurC(c,Math.max(.8,Math.max(w,h)/700)),o=x.getImageData(0,0,w,h),bd=cx(b).getImageData(0,0,w,h).data,d=o.data,k=a.sharp/100*1.8;for(let i=0;i<d.length;i+=4){d[i]+=k*(d[i]-bd[i]);d[i+1]+=k*(d[i+1]-bd[i+1]);d[i+2]+=k*(d[i+2]-bd[i+2])}x.putImageData(o,0,0)}
   if(a.blur>0){c=blurC(c,a.blur/100*Math.max(w,h)/28);x=cx(c)}
-  const M=matrixFor(a);if(!isI(M)||a.vig||a.grain)pix(x,w,h,M,a.vig,a.grain,seed);
+  const M=matrixFor(a),lut=toneLut(a.shadow||0,a.hilite||0);if(!isI(M)||a.vig||a.grain||lut)pix(x,w,h,M,a.vig,a.grain,seed,lut);
   return c;
 }
 function drawCover(x,img,w,h){const s=Math.max(w/img.width,h/img.height);x.drawImage(img,(w-img.width*s)/2,(h-img.height*s)/2,img.width*s,img.height*s)}
@@ -416,10 +454,10 @@ function paint(){
 
 /* ---------- history ---------- */
 const snap=()=>({base,pristine,adj:{...adj},bg:{...bg},texts:texts.map(t=>({...t}))});
-function commit(){hist.push(snap());if(hist.length>60)hist.shift();fut=[];updUndo()}
+function commit(){hist.push(snap());if(hist.length>60)hist.shift();fut=[];updUndo();thumbSoon()}
 function restoreSnap(s){base=s.base;pristine=s.pristine;adj={...s.adj};bg={...s.bg};texts=s.texts.map(t=>({...t}));if(sel>=texts.length)sel=texts.length-1;baseVer++;syncUI();draw()}
-function undo(){if(hist.length<2)return;fut.push(hist.pop());restoreSnap(hist[hist.length-1]);updUndo()}
-function redo(){if(!fut.length)return;const s=fut.pop();hist.push(s);restoreSnap(s);updUndo()}
+function undo(){if(hist.length<2)return;fut.push(hist.pop());restoreSnap(hist[hist.length-1]);updUndo();thumbSoon()}
+function redo(){if(!fut.length)return;const s=fut.pop();hist.push(s);restoreSnap(s);updUndo();thumbSoon()}
 function updUndo(){$('#undoBtn').disabled=hist.length<2;$('#redoBtn').disabled=!fut.length}
 function setBase(c,geom){base=c;baseVer++;if(geom||!pristine||pristine.width!==c.width||pristine.height!==c.height)pristine=c;syncResize();lookDirty=true}
 
@@ -429,11 +467,43 @@ async function fileToCanvas(f,max=3000){
   try{img=await createImageBitmap(f)}catch{img=await new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{res(im);URL.revokeObjectURL(u)};im.onerror=rej;im.src=u})}
   const s=Math.min(1,max/Math.max(img.width,img.height)),c=cv(img.width*s,img.height*s),x=cx(c);x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);return c;
 }
-async function openImage(f){
-  try{const c=await fileToCanvas(f);isSample=false;loadCanvas(c);toast('Opened '+(f.name||'image'))}catch{toast('That file could not be opened as an image')}
+/* ---------- photos (documents) ---------- */
+function newDoc(c,name,tx=[]){
+  const d={name:name||'photo',base:c,pristine:c,adj:{...A0},bg:{mode:'none',c1:'#ff5a36',c2:'#2747d8',img:null},texts:tx,sel:-1,fut:[],th:cv(128,128)};
+  d.hist=[{base:c,pristine:c,adj:{...A0},bg:{...d.bg},texts:tx.map(t=>({...t}))}];docs.push(d);return d;
 }
-function loadCanvas(c){
-  setBase(c,true);adj={...A0};texts=[];sel=-1;bg={...bg,mode:'none'};resetCrop();hist=[];fut=[];commit();syncUI();refreshStage();draw();
+function stash(){if(cur>=0&&docs[cur])Object.assign(docs[cur],{base,pristine,adj,bg,texts,hist,fut,sel})}
+function activate(i){
+  stash();cur=i;const d=docs[i];
+  if(!d){base=null;pristine=null;texts=[];hist=[];fut=[];sel=-1}else({base,pristine,adj,bg,texts,hist,fut,sel}=d);
+  baseVer++;lookDirty=true;resetCrop();syncUI();refreshStage();renderStrip();updHint();draw();
+}
+async function openImages(files){
+  const list=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif|heic)$/i.test(f.name));
+  if(!list.length)return toast('Pick image files');
+  if(isSample){docs=[];cur=-1;isSample=false}
+  const first=docs.length;let ok=0;showBusy('Opening photos…',0);
+  for(let i=0;i<list.length;i++){try{newDoc(await fileToCanvas(list[i]),list[i].name.replace(/\.[^.]+$/,''));ok++}catch{}setBusy(`Opening photos… ${i+1} of ${list.length}`,(i+1)/list.length);await tick()}
+  hideBusy();
+  if(!ok)return toast('Those files could not be opened as images');
+  stash();cur=-1;activate(first);docs.forEach(updThumb);toast(ok===1?'Opened '+docs[first].name:`Added ${ok} photos`);
+}
+function removeDoc(i){
+  stash();docs.splice(i,1);if(!docs.length){cur=-1;activate(-1);return}
+  cur=-1;activate(Math.min(i,docs.length-1));
+}
+const docState=(d,i)=>i===cur?{src:base,a:adj,bg,texts}:{src:d.base,a:d.adj,bg:d.bg,texts:d.texts};
+function updThumb(d){const i=docs.indexOf(d);if(i<0)return;const s=docState(d,i),b=s.src,k=128/Math.min(b.width,b.height),w=b.width*k,h=b.height*k,img=compose(w,h,s),x=d.th.getContext('2d');x.clearRect(0,0,128,128);x.drawImage(img,(128-w)/2,(128-h)/2)}
+let thT=0;function thumbSoon(){clearTimeout(thT);thT=setTimeout(()=>{if(docs[cur])updThumb(docs[cur])},250)}
+function renderStrip(){
+  const s=$('#strip');s.textContent='';
+  docs.forEach((d,i)=>{const b=document.createElement('button');b.className='th'+(i===cur?' on':'');b.title=d.name;b.setAttribute('aria-label','Photo '+(i+1)+': '+d.name);b.append(d.th);const x=document.createElement('span');x.className='x';x.textContent='✕';x.title='Remove photo';b.append(x);
+    b.addEventListener('click',e=>{if(e.target===x){removeDoc(i);return}if(i!==cur)activate(i)});s.append(b)});
+  const a=document.createElement('button');a.className='th add';a.textContent='+';a.title='Add photos';a.setAttribute('aria-label','Add photos');a.addEventListener('click',()=>$('#file').click());s.append(a);
+  $('#stripN').textContent=docs.length===1?'1 photo':docs.length+' photos';
+  $('#allBtn').style.display=docs.length>1?'':'none';$('#aiAll').style.display=docs.length>1?'':'none';
+  $('#escopeW').style.display=docs.length>1?'':'none';$('#escAll').textContent=`All photos (${docs.length})`;
+  s.querySelector('.th.on')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function sample(){
   const w=1200,h=800,c=cv(w,h),x=cx(c);
@@ -444,8 +514,9 @@ function sample(){
   hills.forEach(([col,yb,amp,fr],k)=>{x.fillStyle=col;x.beginPath();x.moveTo(0,h);for(let i=0;i<=w;i+=6)x.lineTo(i,h*yb-Math.sin(i*fr+k*2)*amp-Math.sin(i*fr*2.7+k)*amp*.4);x.lineTo(w,h);x.fill()});
   x.fillStyle='#160c1c';x.fillRect(0,h*.86,w,h*.14);
   x.strokeStyle='#2a1631';x.lineWidth=3;x.lineCap='round';[[.3,.3],[.34,.27],[.27,.34]].forEach(([a,b])=>{x.beginPath();x.moveTo(w*a-14,h*b);x.quadraticCurveTo(w*a-6,h*b-8,w*a,h*b);x.quadraticCurveTo(w*a+6,h*b-8,w*a+14,h*b);x.stroke()});
-  isSample=true;loadCanvas(c);
-  texts=[{t:'Golden hour',x:.5,y:.15,size:.085,font:'Anton',color:'#ffffff',stroke:'#1a0f24',sw:.12,upper:true,shadow:false}];hist=[];commit();syncUI();draw();
+  isSample=true;docs=[];cur=-1;
+  const d=newDoc(c,'sample',[{t:'Golden hour',x:.5,y:.15,size:.085,font:'Anton',color:'#ffffff',stroke:'#1a0f24',sw:.12,upper:true,shadow:false}]);
+  activate(0);updThumb(d);
 }
 
 /* ---------- UI: tabs ---------- */
@@ -466,7 +537,7 @@ function updHint(){
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.tab)});
 
 /* ---------- adjust ---------- */
-const SL=[['bright','Brightness',-100,100],['contrast','Contrast',-100,100],['sat','Saturation',-100,100],['hue','Hue',-180,180],['warm','Warmth',-100,100],['sepia','Sepia',0,100],['fade','Fade',0,100],['vig','Vignette',0,100],['grain','Grain',0,100],['blur','Blur',0,100],['pixel','Pixelate',0,100]];
+const SL=[['bright','Brightness',-100,100],['contrast','Contrast',-100,100],['shadow','Shadows',-100,100],['hilite','Highlights',-100,100],['sat','Saturation',-100,100],['hue','Hue',-180,180],['warm','Warmth',-100,100],['sharp','Sharpen',0,100],['sepia','Sepia',0,100],['fade','Fade',0,100],['vig','Vignette',0,100],['grain','Grain',0,100],['blur','Blur',0,100],['pixel','Pixelate',0,100]];
 $('#sliders').innerHTML=SL.map(([k,l,a,b])=>`<div class="sl"><label for="s-${k}">${l}</label><output id="o-${k}">0</output><input type="range" id="s-${k}" data-k="${k}" min="${a}" max="${b}" value="0"></div>`).join('');
 $('#sliders').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;adj[k]=+e.target.value;$('#o-'+k).textContent=e.target.value;draw()});
 $('#sliders').addEventListener('change',e=>{if(e.target.dataset.k){commit();lookSel()}});
@@ -513,30 +584,46 @@ function wandAt(p){
   if(px[3]===0)return toast('That spot is already clear');
   setBase(floodClear(base,[Y*w+X],[px[0],px[1],px[2]],+$('#tol').value,$('#contig').checked));commit();draw();
 }
-$('#autoBtn').addEventListener('click',()=>{
-  if(!base)return;const w=base.width,h=base.height,d=cx(base).getImageData(0,0,w,h).data,seeds=[],cnt=new Map();
+function autoCut(src,tol){
+  const w=src.width,h=src.height,d=cx(src).getImageData(0,0,w,h).data,seeds=[],cnt=new Map();
   const add=i=>{seeds.push(i);const p=i*4;if(d[p+3]<200)return;const k=(d[p]>>4)<<8|(d[p+1]>>4)<<4|(d[p+2]>>4);cnt.set(k,(cnt.get(k)||0)+1)};
   for(let x=0;x<w;x++){add(x);add((h-1)*w+x)}for(let y=1;y<h-1;y++){add(y*w);add(y*w+w-1)}
-  if(!cnt.size)return toast('The edges are already transparent');
+  if(!cnt.size)return null;
   let best=0,bk=0;cnt.forEach((v,k)=>{if(v>best){best=v;bk=k}});
   let sr=0,sg=0,sb=0,n=0;for(const i of seeds){const p=i*4;if(d[p+3]<200)continue;const k=(d[p]>>4)<<8|(d[p+1]>>4)<<4|(d[p+2]>>4);if(k===bk){sr+=d[p];sg+=d[p+1];sb+=d[p+2];n++}}
-  setBase(floodClear(base,seeds,[sr/n,sg/n,sb/n],Math.max(18,+$('#tol').value),true));commit();draw();toast('Background removed. Use Eraser or Restore to touch up.');
+  return floodClear(src,seeds,[sr/n,sg/n,sb/n],Math.max(18,tol),true);
+}
+$('#autoBtn').addEventListener('click',()=>{
+  if(!base)return;const c=autoCut(base,+$('#tol').value);if(!c)return toast('The edges are already transparent');
+  setBase(c);commit();draw();toast('Background removed. Use Eraser or Restore to touch up.');
 });
+/* change every photo: fn(canvas) -> canvas or null */
+async function eachDoc(label,fn){
+  stash();let n=0;showBusy(label,0);
+  try{for(let i=0;i<docs.length;i++){if(cancel)break;const d=docs[i],c=await fn(d.base,d);
+      if(c){d.base=c;if(d.pristine.width!==c.width||d.pristine.height!==c.height)d.pristine=c;d.hist.push({base:d.base,pristine:d.pristine,adj:{...d.adj},bg:{...d.bg},texts:d.texts.map(t=>({...t}))});d.fut=[];n++}
+      setBusy(`${label} ${i+1} of ${docs.length}`,(i+1)/docs.length);await tick()}}
+  finally{hideBusy();const c=cur;cur=-1;activate(c);docs.forEach(updThumb)}
+  return n;
+}
 let bgr=null;
+async function aiCut(src,onp){
+  bgr=bgr||await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/+esm');
+  const blob=await new Promise(r=>src.toBlob(r,'image/png'));
+  const out=await bgr.removeBackground(blob,{model:$('#aiModel').value,proxyToWorker:false,progress:(k,c,t)=>{if(t&&onp)onp(k,c/t)}});
+  const bmp=await createImageBitmap(out),c=cv(src.width,src.height);cx(c).drawImage(bmp,0,0,c.width,c.height);return c;
+}
+const aiFail=err=>{console.warn(err);$('#aiNote').innerHTML='The AI model could not load here. It works when this page is opened from your own website or computer with internet access. Meanwhile, try <b>Remove solid background</b> or the Magic wand.';toast('AI background removal is unavailable here')};
 $('#aiBtn').addEventListener('click',async()=>{
-  if(!base||busy)return;const note=$('#aiNote');
-  showBusy('Loading the AI model…',0);
-  try{
-    bgr=bgr||await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/+esm');
-    const blob=await new Promise(r=>base.toBlob(r,'image/png'));
-    setBusy('Finding the subject…',.05);
-    const out=await bgr.removeBackground(blob,{model:$('#aiModel').value,proxyToWorker:false,progress:(k,c,t)=>{if(t)setBusy(k.includes('fetch')?'Downloading AI model (first time only)…':'Finding the subject…',c/t)}});
-    if(cancel)return;
-    const bmp=await createImageBitmap(out),c=cv(base.width,base.height);cx(c).drawImage(bmp,0,0,c.width,c.height);
-    setBase(c);commit();draw();toast('Background removed');note.textContent='Done. Use Restore to bring back anything the AI missed.';
-  }catch(err){
-    console.warn(err);note.innerHTML='The AI model could not load here. It works when this page is opened from your own website or computer with internet access. Meanwhile, try <b>Remove solid background</b> or the Magic wand.';toast('AI background removal is unavailable here');
-  }finally{hideBusy()}
+  if(!base||busy)return;showBusy('Loading the AI model…',0);
+  try{const c=await aiCut(base,(k,p)=>setBusy(k.includes('fetch')?'Downloading AI model (first time only)…':'Finding the subject…',p));if(cancel)return;
+    setBase(c);commit();draw();toast('Background removed');$('#aiNote').textContent='Done. Use Restore to bring back anything the AI missed.'}
+  catch(err){aiFail(err)}finally{hideBusy()}
+});
+$('#aiAll').addEventListener('click',async()=>{
+  if(busy||docs.length<2)return;
+  try{showBusy('Loading the AI model…',0);await aiCut(cv(8,8));hideBusy()}catch(err){hideBusy();return aiFail(err)}
+  const n=await eachDoc('Removing backgrounds…',s=>aiCut(s));toast(`Removed the background from ${n} photos`);
 });
 $('#bgs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.bg==='image'&&!bg.img)return $('#bgFile').click();bg={...bg,mode:b.dataset.bg};syncUI();draw();commit()});
 $('#bg1').addEventListener('input',e=>{bg.c1=e.target.value;if(bg.mode==='none')bg.mode='color';syncBg();draw()});
@@ -652,10 +739,11 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inField){e.preventDefault();e.shiftKey?redo():undo()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'&&!inField){e.preventDefault();redo()}
   else if((e.key==='Delete'||e.key==='Backspace')&&!inField&&sel>=0){texts.splice(sel,1);sel=-1;syncText();draw();commit()}
+  else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!inField&&docs.length>1&&!busy&&!$('.modal.on')){const j=cur+(e.key==='ArrowRight'?1:-1);if(j>=0&&j<docs.length)activate(j)}
   else if(e.key==='Escape')$$('.modal').forEach(m=>m.classList.remove('on'));
 });
 $('#openBtn').addEventListener('click',()=>$('#file').click());
-$('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)openImage(f)});
+$('#file').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)openImages(fs)});
 let dc=0;
 addEventListener('dragenter',e=>{e.preventDefault();dc++;document.body.classList.add('drop')});
 addEventListener('dragleave',()=>{if(--dc<=0){dc=0;document.body.classList.remove('drop')}});
@@ -664,9 +752,9 @@ addEventListener('drop',e=>{
   e.preventDefault();dc=0;document.body.classList.remove('drop');const fs=[...e.dataTransfer.files];if(!fs.length)return;
   const v=fs.find(f=>f.type.startsWith('video/'));if(v){setTab('gif');setG('video');return loadVideo(v)}
   const imgs=fs.filter(f=>f.type.startsWith('image/'));if(!imgs.length)return toast('Drop an image or a video');
-  if((tab==='gif'&&gsrc==='frames')||imgs.length>1){setTab('gif');setG('frames');addFrames(imgs)}else openImage(imgs[0]);
+  if(tab==='gif'&&gsrc==='frames')addFrames(imgs);else openImages(imgs);
 });
-addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();openImage(f)}});
+addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();openImages([f])}});
 
 /* ---------- saving ---------- */
 let dl=null;
@@ -681,13 +769,44 @@ $('#efmt').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)
 $('#esz').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;esz=+b.dataset.s;$$('#esz .chip').forEach(c=>c.classList.toggle('on',c===b))});
 $('#eq').addEventListener('input',e=>$('#eqO').textContent=e.target.value);
 $('#eqRow').style.display='none';
-function exportBlob(){
-  const w=Math.max(1,Math.round(base.width*esz)),h=Math.max(1,Math.round(base.height*esz));let c=compose(w,h);
+let escope='one';
+$('#escope').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;escope=b.dataset.s;$$('#escope .chip').forEach(c=>c.classList.toggle('on',c===b));$('#ename').closest('label').style.display=escope==='all'?'none':''});
+function exportBlob(st=docState(docs[cur],cur)){
+  const w=Math.max(1,Math.round(st.src.width*esz)),h=Math.max(1,Math.round(st.src.height*esz));let c=compose(w,h,st);
   if(efmt==='jpg'){const j=cv(w,h),x=cx(j);x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(c,0,0);c=j}
   const type={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[efmt];return new Promise(r=>c.toBlob(r,type,+$('#eq').value/100));
 }
-$('#eSave').addEventListener('click',async()=>{const b=await exportBlob();const n=($('#ename').value.trim()||'glint-photo').replace(/[^\p{L}\p{N} ._-]/gu,'')+'.'+efmt;saveFile(n,b)});
+const clean=n=>n.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'photo';
+$('#eSave').addEventListener('click',async()=>{
+  if(escope==='all'&&docs.length>1){
+    stash();showBusy('Preparing your photos…',0);const files=[],used=new Set();
+    try{for(let i=0;i<docs.length;i++){if(cancel)return;const b=await exportBlob(docState(docs[i],i));let n=clean(docs[i].name)+'-edited',m=n,k=2;while(used.has(m))m=n+'-'+k++;used.add(m);files.push({name:m+'.'+efmt,data:new Uint8Array(await b.arrayBuffer())});setBusy(`Preparing your photos… ${i+1} of ${docs.length}`,(i+1)/docs.length);await tick()}}
+    finally{hideBusy()}
+    return saveFile('glint-photos.zip',zip(files));
+  }
+  const b=await exportBlob();saveFile(clean($('#ename').value||'glint-photo')+'.'+efmt,b);
+});
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(d){let c=0xffffffff;for(let i=0;i<d.length;i++)c=CRC[(c^d[i])&255]^(c>>>8);return(c^0xffffffff)>>>0}
+function zip(files){
+  const enc=new TextEncoder(),parts=[],cd=[];let off=0,cds=0;
+  for(const f of files){const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);parts.push(h,nm,f.data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);cd.push(c,nm);
+    off+=30+nm.length+sz;cds+=46+nm.length}
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cds,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e],{type:'application/zip'});
+}
 $('#eCopy').addEventListener('click',async()=>{try{const c=compose(base.width*esz,base.height*esz);const b=await new Promise(r=>c.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);toast('Copied. Paste it anywhere.')}catch{toast('Copying images is blocked here. Use Save instead.')}});
+$('#allBtn').addEventListener('click',()=>{if(docs.length>1)$('#allM').classList.add('on')});
+$('#allGo').addEventListener('click',async()=>{
+  $('#allM').classList.remove('on');const A=$('#allAdj').checked,T=$('#allTxt').checked,B=$('#allBg').checked,C=$('#allCut').checked,me=cur;
+  if(!A&&!T&&!B&&!C)return;stash();const src=docs[me],tol=+$('#tol').value;
+  const n=await eachDoc('Applying to all photos…',(s,d)=>{const i=docs.indexOf(d);
+    if(i!==me){if(A)d.adj={...src.adj};if(T)d.texts=src.texts.map(t=>({...t}));if(B)d.bg={...src.bg}}
+    return (C?autoCut(s,tol):null)||(i!==me&&(A||T||B)?s:null)});
+  toast(`Applied to ${n} photo${n===1?'':'s'}`);
+});
 $$('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('.modal').classList.remove('on')));
 $$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
 
@@ -850,6 +969,7 @@ $('#frList').addEventListener('click',e=>{const b=e.target.closest('button');if(
   framesVer++;framesPv=null;renderFrames();refreshStage();updInfo()});
 $('#frAdd').addEventListener('click',()=>$('#frFile').click());
 $('#frFile').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';addFrames(fs)});
+$('#frAll').addEventListener('click',()=>{if(!docs.length)return;stash();photos=docs.map((d,i)=>{const st=docState(d,i);return{c:compose(st.src.width,st.src.height,{...st,bg:st.bg.mode==='none'?null:st.bg}),name:d.name}});$('#fedits').checked=false;framesVer++;framesPv=null;renderFrames();refreshStage();updInfo();updHint();toast(`Using your ${photos.length} edited photos`)});
 $('#frCur').addEventListener('click',()=>{if(!base)return;photos.push({c:compose(base.width,base.height,{bg:bg.mode==='none'?null:bg}),name:'Edited photo'});framesVer++;framesPv=null;renderFrames();refreshStage();updInfo();toast('Added your edited photo as a frame')});
 
 /* video */

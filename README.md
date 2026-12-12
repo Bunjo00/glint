@@ -3,7 +3,8 @@
 A simple photo editor and GIF maker that runs in the browser. It's one file with nothing to install, and photos are never uploaded because everything happens on your own device.
 
 ## Features
-- **Adjust**: brightness, contrast, saturation, hue, warmth, sepia, fade, vignette, grain, blur, pixelate, invert
+- **Many photos at once**: open several photos, switch between them in the strip, apply one photo's edits to all, remove all backgrounds in one go, and save them all as a zip
+- **Adjust**: brightness, contrast, shadows, highlights, sharpen, saturation, hue, warmth, sepia, fade, vignette, grain, blur, pixelate, invert
 - **Looks**: 16 one-tap filters
 - **Cutout**: AI background removal, one-click removal of plain backgrounds, magic wand, eraser and restore brushes, and a new background (color, gradient or photo)
 - **Text**: meme-style captions with 6 fonts, outline and shadow
