@@ -3,6 +3,9 @@
 A simple photo editor and GIF maker that runs in the browser. It's one file with nothing to install, and photos are never uploaded because everything happens on your own device.
 
 ## Features
+- **Layers, like Canva**: text, stickers, shapes and images on top of your photo. Drag to move, corners to resize, round handle to rotate, with center snapping, opacity, shadow, reordering, hide/show and duplicate
+- **Blank designs**: Instagram post, story, YouTube thumbnail, poster and more
+- **Cut tools**: lasso cut or copy any area into its own layer, lift the subject to a layer (text-behind-subject effect), remove an image layer's background
 - **Many photos at once**: open several photos, switch between them in the strip, apply one photo's edits to all, remove all backgrounds in one go, and save them all as a zip
 - **Adjust**: brightness, contrast, shadows, highlights, sharpen, saturation, hue, warmth, sepia, fade, vignette, grain, blur, pixelate, invert
 - **Looks**: 16 one-tap filters
