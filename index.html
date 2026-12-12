@@ -120,6 +120,16 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 .tlist{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .tlist .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .big{width:100%;min-height:50px;font-size:17px}
+.cg{display:grid;gap:8px}
+.cg .sp2{display:flex;gap:6px;flex-wrap:wrap}
+.cg .spc{min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.cg .spc i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.2);display:inline-block}
+.cg .grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.cg .sw{aspect-ratio:1;border-radius:6px;border:1px solid rgba(0,0,0,.14);cursor:pointer;padding:0;min-width:0}
+.cg .on{outline:2.5px solid var(--acc);outline-offset:1.5px}
+.cg .chk-bg{background:repeating-conic-gradient(#c9c6bf 0 25%,#fff 0 50%) 0 0/10px 10px}
+.cg .cur{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.cg .cur input[type=color]{width:42px;height:36px}
 .addg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .addb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:68px;border-radius:12px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:14px;font-weight:500}
 .addb:hover,.addb.on{border-color:var(--acc)}
@@ -138,6 +148,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 .lr.hid span,.lr.hid canvas{opacity:.4}
 .lr .row{gap:3px;flex-wrap:nowrap}
 .lr.base{cursor:default}
+.lr select{min-height:36px;font-size:14px;padding:0 6px;width:auto;max-width:150px}
+#gLayers .lr{cursor:default}
 </style>
 <main id="photoApp">
   <div class="left">
@@ -201,6 +213,7 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
       <label class="chk"><input type="checkbox" id="lassoCopy"> Lasso copies (keeps the original in place)</label>
       <div class="sl" style="margin-top:6px"><label for="brush">Brush size</label><output id="brushO">40</output><input type="range" id="brush" min="4" max="200" value="40"></div>
       <h3>New background</h3>
+      <div id="bgGrid" style="margin-bottom:10px"></div>
       <div class="chips" id="bgs">
         <button class="chip on" data-bg="none">Transparent</button>
         <button class="chip" data-bg="color">Color</button>
@@ -241,6 +254,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
         <div class="sl" style="margin-top:12px"><label for="lOp">Opacity</label><output id="lOpO"></output><input type="range" id="lOp" min="5" max="100"></div>
         <div class="sl"><label for="lRot">Rotate</label><output id="lRotO"></output><input type="range" id="lRot" min="-180" max="180"></div>
         <label class="chk"><input type="checkbox" id="lShadow"> Shadow</label>
+        <div class="grid2" style="margin-top:6px"><label class="field">GIF animation<select id="lAnim"></select></label><label class="field">Speed<select id="lAspd"><option value="1">Normal</option><option value="2">Fast</option><option value="3">Very fast</option></select></label></div>
+        <p class="note">Plays when you make a GIF with Animate photo. Watch it live in the GIF tab.</p>
         <div class="row" style="margin-top:8px"><button class="btn" id="lFront">Bring to front</button><button class="btn" id="lBack">Send to back</button></div>
         <div class="row" style="margin-top:8px"><button class="btn" id="lCenter">Center</button><button class="btn" id="lDup">Duplicate</button><button class="btn" id="lDel">Delete</button></div>
       </div>
@@ -261,6 +276,12 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
         <button class="chip" data-ar="0.5625">9:16</button>
       </div>
       <div class="row" style="margin-top:10px"><button class="btn" id="cReset">Reset box</button><button class="btn pri" id="cApply">Apply crop</button></div>
+      <h3>Straighten</h3>
+      <div class="sl"><label for="cStr">Tilt</label><output id="cStrO">0°</output><input type="range" id="cStr" min="-45" max="45" step=".5" value="0"></div>
+      <label class="chk"><input type="checkbox" id="cFill" checked> Zoom in to hide empty corners</label>
+      <div class="sl" style="margin-top:6px"><label for="cPad">Space around photo</label><output id="cPadO">0%</output><input type="range" id="cPad" min="0" max="35" value="0"></div>
+      <h3>Fill empty areas with</h3>
+      <div id="cBgGrid"></div>
       <h3>Rotate and flip</h3>
       <div class="row"><button class="btn" id="rotL">Rotate left</button><button class="btn" id="rotR">Rotate right</button></div>
       <div class="row" style="margin-top:8px"><button class="btn" id="flipH">Flip sideways</button><button class="btn" id="flipV">Flip upside down</button></div>
@@ -284,7 +305,9 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
           <label class="field">Length<select id="gdur"><option value="1">1 second</option><option value="1.5">1.5 seconds</option><option value="2" selected>2 seconds</option><option value="3">3 seconds</option><option value="4">4 seconds</option></select></label>
           <label class="field">Smoothness<select id="gfps"><option value="10">10 fps</option><option value="15" selected>15 fps</option><option value="20">20 fps</option><option value="25">25 fps</option></select></label>
         </div>
-        <label class="chk" style="margin-top:8px"><input type="checkbox" id="gtxt" checked> Keep layers still while photo moves</label>
+        <h3>Layers (text, stickers, shapes, images)</h3>
+        <div class="chips" id="gLm" style="grid-template-columns:repeat(2,1fr)"><button class="chip on" data-m="own">Each layer on its own</button><button class="chip" data-m="together">Move together with photo</button></div>
+        <div id="gLayers" class="llist" style="margin-top:10px"></div>
       </div>
 
       <div id="g-frames" style="display:none">
@@ -321,7 +344,9 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
         <label class="field">Colors<select id="gcol"><option value="256" selected>256 (best)</option><option value="128">128</option><option value="64">64 (smaller)</option><option value="32">32 (tiny)</option></select></label>
       </div>
       <label class="chk" style="margin-top:6px"><input type="checkbox" id="gboom"> Boomerang (plays forward then back)</label>
-      <label class="chk"><input type="checkbox" id="gtrans"> Transparent background (stickers)</label>
+      <h3>Background</h3>
+      <p class="note" style="margin:-4px 0 8px">Shows behind moving photos and in see-through areas. Transparent makes sticker GIFs.</p>
+      <div id="gBgGrid"></div>
       <label class="chk"><input type="checkbox" id="gdith" checked> Smooth gradients (dither)</label>
       <label class="chk"><input type="checkbox" id="gloop" checked> Loop forever</label>
       <p class="note" id="gInfo"></p>
@@ -414,6 +439,9 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
       </div>
       <p class="note">16:9 for YouTube, 9:16 for Reels, TikTok and Stories.</p>
       <label class="chk" style="margin-top:8px"><input type="checkbox" id="vFade" checked> Smooth fade between clips</label>
+      <h3>Background color</h3>
+      <p class="note" style="margin:-4px 0 8px">Fills the bars when a clip uses Show whole, and behind text with no clip.</p>
+      <div id="vBgGrid"></div>
       <h3>How it works</h3>
       <p class="note" style="margin-top:0">Clips play in order on the top track. Drag a clip to reorder it, drag its edges to trim. Text and sounds sit on their own tracks: drag them to set when they happen. Click the timeline to move the playhead. Space plays, S splits.</p>
     </div>

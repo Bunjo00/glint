@@ -23,7 +23,7 @@ $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if
 const vcan=$('#vcan'),x=vcan.getContext('2d');
 let W=1280,H=720,aspect='16:9',quality=720;
 let clips=[],texts=[],audios=[],sel=null,T=0,playing=false,exporting=false,pps=60;
-let hist=[],fut=[];
+let hist=[],fut=[],vbg='#000000';try{vbg=localStorage.getItem('glint.vbg')||'#000000'}catch{}
 const ASPECTS={'16:9':[16,9],'9:16':[9,16],'1:1':[1,1],'4:5':[4,5]};
 function setRes(){const[a,b]=ASPECTS[aspect],s=quality;if(a>=b){H=s;W=Math.round(s*a/b/2)*2}else{W=s;H=Math.round(s*b/a/2)*2}vcan.width=W;vcan.height=H;drawFrame(T)}
 const clipLen=c=>c.kind==='video'?(c.out-c.in)/c.speed:c.len;
@@ -133,7 +133,7 @@ function drawText(t,lt){
   x.restore();t._bb={x:t.x*W-w/2,y:t.y*H-full.length*lh/2,w,h:full.length*lh};
 }
 function drawFrame(t){
-  const vEnd=layout();x.fillStyle='#000';x.fillRect(0,0,W,H);const c=clipAt(t)||(clips.length&&t>=vEnd&&t<=vEnd+.05?clips[clips.length-1]:null);
+  const vEnd=layout();x.fillStyle=vbg;x.fillRect(0,0,W,H);const c=clipAt(t)||(clips.length&&t>=vEnd&&t<=vEnd+.05?clips[clips.length-1]:null);
   if(c){
     const lt=t-c.start,L=clipLen(c),i=clips.indexOf(c);let a=1;
     if($('#vFade').checked){const f=Math.min(.35,L/3);if(i>0)a=Math.min(a,lt/f);if(i<clips.length-1)a=Math.min(a,(L-lt)/f)}
@@ -314,6 +314,7 @@ function updUI(){renderTL();renderProps();$('#vUndo').disabled=hist.length<2;$('
 /* ---------- project settings ---------- */
 $('#vAspect').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;aspect=b.dataset.a;$$('#vAspect .chip').forEach(c=>c.classList.toggle('on',c===b));setRes()});
 $('#vFade').addEventListener('change',()=>drawFrame(T));
+G.colorGrid($('#vBgGrid'),{value:vbg,onPick:v=>{vbg=v;try{localStorage.setItem('glint.vbg',v)}catch{}drawFrame(T)}});
 
 /* ---------- sound library, synthesized in the browser ---------- */
 const SR=44100;

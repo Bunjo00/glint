@@ -10,7 +10,8 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
 const store={get(k,d){try{const v=localStorage.getItem('glint.'+k);return v==null?d:v}catch{return d}},set(k,v){try{localStorage.setItem('glint.'+k,v)}catch{}}};
 
 /* ---------- state ---------- */
-const A0={bright:0,contrast:0,shadow:0,hilite:0,sat:0,hue:0,warm:0,sharp:0,sepia:0,fade:0,vig:0,grain:0,blur:0,pixel:0,invert:0};
+const GEO=['straight','pad','sfill'];const keepGeo=a=>({straight:a.straight||0,pad:a.pad||0,sfill:a.sfill??1});
+const A0={straight:0,pad:0,sfill:1,bright:0,contrast:0,shadow:0,hilite:0,sat:0,hue:0,warm:0,sharp:0,sepia:0,fade:0,vig:0,grain:0,blur:0,pixel:0,invert:0};
 let docs=[],cur=-1;
 let base=null,pristine=null,baseVer=0,adj={...A0},bg={mode:'none',c1:'#ff5a36',c2:'#2747d8',img:null},layers=[],sel=-1;
 let hist=[],fut=[],isSample=false,tab='adjust',tool='move',gsrc='animate',fx='pulse',compareOn=false,busy=false,cancel=false;
@@ -64,7 +65,10 @@ function blurC(src,r){
   sx.imageSmoothingQuality='high';sx.drawImage(src,0,0,sw,sh);x.clearRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(s,0,0,w,h);return c;
 }
 function layer(src,w,h,a,seed=7){
-  let c=cv(w,h),x=cx(c);x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);w=c.width;h=c.height;
+  let c=cv(w,h),x=cx(c);x.imageSmoothingQuality='high';w=c.width;h=c.height;
+  if(a.straight||a.pad){const r=(a.straight||0)*Math.PI/180,ca=Math.abs(Math.cos(r)),sa=Math.abs(Math.sin(r)),cover=a.sfill?Math.max(ca+sa*h/w,ca+sa*w/h):1,k=cover*(1-2*(a.pad||0)/100);
+    x.save();x.translate(w/2,h/2);x.rotate(r);x.scale(k,k);x.drawImage(src,-w/2,-h/2,w,h);x.restore()}
+  else x.drawImage(src,0,0,w,h);
   if(a.pixel>0){const bs=Math.max(2,Math.round(a.pixel/100*Math.max(w,h)/16)),s=cv(Math.ceil(w/bs),Math.ceil(h/bs));cx(s).drawImage(c,0,0,s.width,s.height);x.clearRect(0,0,w,h);x.imageSmoothingEnabled=false;x.drawImage(s,0,0,w,h);x.imageSmoothingEnabled=true}
   if(a.sharp>0){const b=blurC(c,Math.max(.8,Math.max(w,h)/700)),o=x.getImageData(0,0,w,h),bd=cx(b).getImageData(0,0,w,h).data,d=o.data,k=a.sharp/100*1.8;for(let i=0;i<d.length;i+=4){d[i]+=k*(d[i]-bd[i]);d[i+1]+=k*(d[i+1]-bd[i+1]);d[i+2]+=k*(d[i+2]-bd[i+2])}x.putImageData(o,0,0)}
   if(a.blur>0){c=blurC(c,a.blur/100*Math.max(w,h)/28);x=cx(c)}
@@ -98,18 +102,38 @@ function layerBox(x,L,W){
   if(L.type==='shape')return{w:L.w*W,h:L.h*W};
   return textMetrics(x,L,W);
 }
-function drawLayers(x,w,h,list,bbs){
+const LANIMS=[['none','No animation'],['pulse','Pulse'],['heartbeat','Heartbeat'],['pop','Pop in'],['slide','Slide in'],['spin','Spin'],['flip','Coin flip'],['bounce','Bounce'],['shake','Shake'],['swing','Swing'],['float','Float'],['jelly','Jelly'],['blink','Blink'],['fade','Fade in & out'],['colors','Color cycle']];
+const eob=p=>{const c=1.7;return 1+(c+1)*(p-1)**3+c*(p-1)**2};
+const LANIM={
+  pulse:(t,k)=>({s:1+.15*k*Math.sin(TAU*t)}),
+  heartbeat:(t,k)=>({s:1+.22*k*(Math.exp(-(((t-.15)/.06)**2))+.7*Math.exp(-(((t-.38)/.06)**2)))}),
+  pop:t=>({s:t<.25?Math.max(.01,eob(t/.25)):1,a:Math.min(1,t*12)}),
+  slide:(t,k,m,w)=>({dx:t<.3?-(1-eob(t/.3))*w*.7:0,a:Math.min(1,t*8)}),
+  spin:t=>({r:TAU*t}),
+  flip:t=>{let c=Math.cos(TAU*t);if(Math.abs(c)<.03)c=c<0?-.03:.03;return{sx:c,sy:1}},
+  bounce:(t,k,m)=>{const p=Math.abs(Math.sin(TAU*t)),q=Math.max(0,1-p*5);return{dy:-m.h*.6*k*p,sx:1+.15*k*q,sy:1-.18*k*q}},
+  shake:(t,k,m)=>({dx:m.w*.06*k*Math.sin(TAU*t*6),r:.08*k*Math.sin(TAU*t*5)}),
+  swing:(t,k)=>({r:.4*k*Math.sin(TAU*t)}),
+  float:(t,k,m)=>({dy:m.h*.2*k*Math.sin(TAU*t),r:.04*k*Math.sin(TAU*t+1)}),
+  jelly:(t,k)=>{const v=.14*k*Math.sin(TAU*t*2);return{sx:1+v,sy:1-v}},
+  blink:t=>({a:Math.sin(TAU*t*2)>-.4?1:0}),
+  fade:t=>({a:Math.sin(Math.PI*t)}),
+  colors:t=>({color:hsl(Math.round(t*360),85,58)}),
+};
+function drawLayers(x,w,h,list,bbs,at){
   list.forEach((L,i)=>{
     if(L.hide)return;x.save();const m=layerBox(x,L,w);
-    x.globalAlpha=L.op??1;x.translate(L.x*w,L.y*h);x.rotate(L.rot||0);
+    const q=at&&L.anim&&LANIM[L.anim]?LANIM[L.anim](((at.t*(L.aspd||1))%1+1)%1,at.k??.7,m,w):null;
+    x.globalAlpha=(L.op??1)*(q&&q.a!=null?Math.max(0,Math.min(1,q.a)):1);x.translate(L.x*w+(q&&q.dx||0),L.y*h+(q&&q.dy||0));x.rotate((L.rot||0)+(q&&q.r||0));
+    if(q&&(q.s!=null||q.sx!=null))x.scale(q.sx??q.s,q.sy??q.s);const col=q&&q.color&&!L.sticker?q.color:L.color;
     const sh=k=>{x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=k*.2;x.shadowOffsetY=k*.06};
     if(L.type==='image'){if(L.shadow)sh(Math.min(m.w,m.h)*.4);x.scale(L.flip?-1:1,1);x.drawImage(L.img,-m.w/2,-m.h/2,m.w,m.h)}
-    else if(L.type==='shape'){if(L.shadow)sh(Math.min(m.w,m.h)*.4);shapePath(x,L.kind,m.w,m.h);x.fillStyle=L.color;x.fill()}
+    else if(L.type==='shape'){if(L.shadow)sh(Math.min(m.w,m.h)*.4);shapePath(x,L.kind,m.w,m.h);x.fillStyle=col;x.fill()}
     else{
       const{fs,lines,lh}=m,y0=-(lines.length-1)*lh/2;x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.miterLimit=2;
       if(L.sw>0){if(L.shadow)sh(fs);x.lineWidth=fs*L.sw;x.strokeStyle=L.stroke;lines.forEach((l,j)=>x.strokeText(l,0,y0+j*lh));x.shadowColor='transparent'}
       else if(L.shadow)sh(fs);
-      x.fillStyle=L.color;lines.forEach((l,j)=>x.fillText(l,0,y0+j*lh));
+      x.fillStyle=col;lines.forEach((l,j)=>x.fillText(l,0,y0+j*lh));
     }
     x.restore();
     if(bbs)bbs[i]={x:L.x*w,y:L.y*h,w:m.w,h:m.h,r:L.rot||0};
@@ -229,7 +253,7 @@ const hints={adjust:'Slide to tune light and color. Hold <b>Before</b> to compar
 function setTab(t){
   tab=t;store.set('tab',t);$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$$('#photoApp .pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
   if(t!=='cutout')setTool('move');
-  if(t==='looks')renderLooks();
+  if(t==='looks')renderLooks();if(t==='gif')renderGL();
   refreshStage();updHint();draw();
 }
 function updHint(){
@@ -241,6 +265,27 @@ function updHint(){
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.tab)});
 
+/* ---------- color grid component (shared with the video module) ---------- */
+function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1)))).toString(16).padStart(2,'0');return'#'+f(0)+f(8)+f(4)}
+const PALETTE=[...[100,92,82,70,58,46,34,22,12,0].map(l=>hsl(0,0,l)),...[88,72,56,42,28].flatMap(l=>[0,22,42,56,95,150,185,212,262,318].map(h=>hsl(h,l>80?90:78,l)))];
+function colorGrid(el,o){
+  let val=o.value;const specials=[];
+  if(o.transparent)specials.push(['transparent','Transparent','chk-bg']);
+  if(o.photo)specials.push(['photo','Same as photo','']);
+  el.className='cg';
+  el.innerHTML=(specials.length?`<div class="sp2">${specials.map(([v,n,c])=>`<button class="spc" data-v="${v}"><i class="${c}"${v==='photo'?' style="background:linear-gradient(135deg,#ff9a5a,#2747d8)"':''}></i>${n}</button>`).join('')}</div>`:'')
+    +`<div class="grid">${PALETTE.map(c=>`<button class="sw" data-v="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>`
+    +`<div class="cur"><input type="color" aria-label="Custom color"><span>Any color</span>${window.EyeDropper?'<button class="spc" data-eye>Pick from screen</button>':''}</div>`;
+  const inp=el.querySelector('input[type=color]');
+  const mark=()=>{el.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v.toLowerCase()===String(val).toLowerCase()));if(/^#/.test(val))inp.value=val};
+  const pick=(v,done)=>{val=v;mark();o.onPick(v,done)};
+  el.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-eye')){try{const r=await new EyeDropper().open();pick(r.sRGBHex,true)}catch{}return}
+    pick(b.dataset.v,true)});
+  inp.addEventListener('input',()=>pick(inp.value,false));inp.addEventListener('change',()=>pick(inp.value,true));
+  mark();return{set(v){val=v;mark()}};
+}
+
 /* ---------- adjust ---------- */
 const SL=[['bright','Brightness',-100,100],['contrast','Contrast',-100,100],['shadow','Shadows',-100,100],['hilite','Highlights',-100,100],['sat','Saturation',-100,100],['hue','Hue',-180,180],['warm','Warmth',-100,100],['sharp','Sharpen',0,100],['sepia','Sepia',0,100],['fade','Fade',0,100],['vig','Vignette',0,100],['grain','Grain',0,100],['blur','Blur',0,100],['pixel','Pixelate',0,100]];
 $('#sliders').innerHTML=SL.map(([k,l,a,b])=>`<div class="sl"><label for="s-${k}">${l}</label><output id="o-${k}">0</output><input type="range" id="s-${k}" data-k="${k}" min="${a}" max="${b}" value="0"></div>`).join('');
@@ -248,7 +293,7 @@ $('#sliders').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)retu
 $('#sliders').addEventListener('change',e=>{if(e.target.dataset.k){commit();lookSel()}});
 $('#sliders').addEventListener('dblclick',e=>{const k=e.target.dataset.k;if(!k)return;adj[k]=0;syncUI();draw();commit()});
 $('#invert').addEventListener('change',e=>{adj.invert=e.target.checked?1:0;draw();commit()});
-$('#adjReset').addEventListener('click',()=>{adj={...A0};syncUI();draw();commit()});
+$('#adjReset').addEventListener('click',()=>{adj={...A0,...keepGeo(adj)};syncUI();draw();commit()});
 
 /* ---------- looks ---------- */
 const LOOKS=[['Original',{}],['Vivid',{sat:35,contrast:15,bright:3}],['Warm',{warm:45,sat:10}],['Cool',{warm:-45,sat:5}],['Mono',{sat:-100,contrast:15}],['Noir',{sat:-100,contrast:45,vig:55,bright:-5}],['Sepia',{sepia:80,vig:25}],['Vintage',{sepia:35,fade:45,contrast:-10,vig:35,grain:25}],['Faded',{fade:60,sat:-20}],['Pop',{sat:70,contrast:25}],['Dreamy',{bright:10,fade:30,warm:15,sat:-10,blur:6}],['Cyber',{hue:-40,sat:40,contrast:20,warm:-30}],['Sunset',{warm:60,hue:-10,sat:25,vig:30}],['Film',{grain:45,contrast:10,fade:15}],['Retro pixel',{pixel:30,sat:25}],['Invert',{invert:1}]];
@@ -261,8 +306,8 @@ function renderLooks(){
   $$('.look canvas').forEach((c,i)=>{c.width=96;c.height=96;const x=c.getContext('2d');x.clearRect(0,0,96,96);x.drawImage(layer(src,96,96,{...A0,...LOOKS[i][1]},3),0,0)});
   lookSel();
 }
-function lookSel(){const cur=JSON.stringify(adj);$$('.look').forEach((b,i)=>b.classList.toggle('on',JSON.stringify({...A0,...LOOKS[i][1]})===cur))}
-$('#looks').addEventListener('click',e=>{const b=e.target.closest('.look');if(!b)return;adj={...A0,...LOOKS[+b.dataset.i][1]};syncUI();draw();commit();lookSel()});
+function lookSel(){const cur=JSON.stringify({...adj,...keepGeo(A0)});$$('.look').forEach((b,i)=>b.classList.toggle('on',JSON.stringify({...A0,...LOOKS[i][1]})===cur))}
+$('#looks').addEventListener('click',e=>{const b=e.target.closest('.look');if(!b)return;adj={...A0,...LOOKS[+b.dataset.i][1],...keepGeo(adj)};syncUI();draw();commit();lookSel()});
 
 /* ---------- cutout ---------- */
 function setTool(t){tool=t;$$('#tools .chip').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));view.style.cursor=t==='wand'||t==='lasso'?'crosshair':t==='move'?'default':'none';if(t!=='move'){sel=-1}updHint();draw()}
@@ -374,7 +419,7 @@ picks.st.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('#docPick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stash();const i=+b.dataset.i,st=docState(docs[i],i),k=Math.min(1,1600/Math.max(st.src.width,st.src.height));addImageLayer(compose(st.src.width*k,st.src.height*k,{...st,bg:st.bg.mode==='none'?null:st.bg}),docs[i].name)});
 function layerName(L){return isText(L)?(L.sticker?'Sticker '+L.t:(L.t.split('\n')[0]||'(empty text)')):L.type==='image'?(L.name||'Image'):(SHAPES.find(s=>s[0]===L.kind)||['','Shape'])[1]}
 function layerThumb(L){const c=cv(80,80),x=c.getContext('2d'),C={...L,x:.5,y:.5,rot:0,hide:false,shadow:false,op:1},m=layerBox(x,C,80);scaleLayer(C,Math.min(70/m.w,70/m.h));drawLayers(x,80,80,[C]);return c}
-function syncLayers(){
+function syncLayers(){if(tab==='gif')renderGL();
   if(sel>=layers.length)sel=layers.length-1;
   const list=$('#lList');list.textContent='';
   for(let i=layers.length-1;i>=0;i--){const L=layers[i],r=document.createElement('div');r.className='lr'+(i===sel?' on':'')+(L.hide?' hid':'');
@@ -394,8 +439,9 @@ function syncLayers(){
   $('#pText').style.display=isText(L)&&!L.sticker?'block':'none';$('#pShape').style.display=L.type==='shape'?'block':'none';$('#pImg').style.display=L.type==='image'?'block':'none';
   if(isText(L)){$('#tT').value=L.t;$('#tFont').value=L.font;$('#tColor').value=L.color;$('#tStroke').value=L.stroke;$('#tSw').value=Math.round(L.sw*100);$('#tSwO').textContent=Math.round(L.sw*100);$('#tUpper').checked=!!L.upper}
   if(L.type==='shape')$('#shColor').value=L.color;
-  const op=Math.round((L.op??1)*100),rd=Math.round((L.rot||0)*180/Math.PI);$('#lOp').value=op;$('#lOpO').textContent=op+'%';$('#lRot').value=rd;$('#lRotO').textContent=rd+'°';$('#lShadow').checked=!!L.shadow;
+  const op=Math.round((L.op??1)*100),rd=Math.round((L.rot||0)*180/Math.PI);$('#lOp').value=op;$('#lOpO').textContent=op+'%';$('#lRot').value=rd;$('#lRotO').textContent=rd+'°';$('#lShadow').checked=!!L.shadow;$('#lAnim').value=L.anim||'none';$('#lAspd').value=L.aspd||1;
 }
+$('#lAnim').innerHTML=LANIMS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
 const lset=(k,v)=>{const L=layers[sel];if(!L)return;L[k]=v;if(k==='font')document.fonts.load(`40px "${v}"`).then(draw);draw()};
 $('#tT').addEventListener('input',e=>{lset('t',e.target.value);const n=$('#lList .lr.on span');if(n)n.textContent=e.target.value.split('\n')[0]||'(empty text)'});
 $('#tFont').addEventListener('input',e=>lset('font',e.target.value));
@@ -407,7 +453,8 @@ $('#tUpper').addEventListener('change',e=>lset('upper',e.target.checked));
 $('#lOp').addEventListener('input',e=>{lset('op',e.target.value/100);$('#lOpO').textContent=e.target.value+'%'});
 $('#lRot').addEventListener('input',e=>{lset('rot',e.target.value*Math.PI/180);$('#lRotO').textContent=e.target.value+'°'});
 $('#lShadow').addEventListener('change',e=>lset('shadow',e.target.checked));
-['#tT','#tFont','#tColor','#tStroke','#shColor','#tSw','#tUpper','#lOp','#lRot','#lShadow'].forEach(q=>$(q).addEventListener('change',()=>{commit();syncLayers()}));
+$('#lAnim').addEventListener('input',e=>lset('anim',e.target.value));$('#lAspd').addEventListener('input',e=>lset('aspd',+e.target.value));
+['#tT','#tFont','#tColor','#tStroke','#shColor','#tSw','#tUpper','#lOp','#lRot','#lShadow','#lAnim','#lAspd'].forEach(q=>$(q).addEventListener('change',()=>{commit();syncLayers()}));
 const withSel=fn=>()=>{const L=layers[sel];if(!L)return;fn(L);syncLayers();draw();commit()};
 $('#lFront').addEventListener('click',withSel(L=>{layers.splice(sel,1);layers.push(L);sel=layers.length-1}));
 $('#lBack').addEventListener('click',withSel(L=>{layers.splice(sel,1);layers.unshift(L);sel=0}));
@@ -444,6 +491,14 @@ const rotLayers=dir=>{const f=base.width/base.height;layers.forEach(L=>{const x=
 $('#rotL').addEventListener('click',()=>{if(!base)return;rotLayers(-1);xform(rot(-1))});$('#rotR').addEventListener('click',()=>{if(!base)return;rotLayers(1);xform(rot(1))});
 $('#flipH').addEventListener('click',()=>{if(!base)return;layers.forEach(t=>{t.x=1-t.x;t.rot=-(t.rot||0);if(t.type==='image')t.flip=!t.flip});xform(flip(true))});
 $('#flipV').addEventListener('click',()=>{if(!base)return;layers.forEach(t=>{t.y=1-t.y;if(t.type==='image'){t.flip=!t.flip;t.rot=Math.PI-(t.rot||0)}else t.rot=-(t.rot||0)});xform(flip(false))});
+const geoIn=(id,key,f,o)=>{$(id).addEventListener('input',e=>{adj[key]=f(e.target);$(id+'O').textContent=o(e.target);draw()});$(id).addEventListener('change',()=>{commit();thumbSoon()})};
+geoIn('#cStr','straight',e=>+e.value,e=>(+e.value).toFixed(1).replace('.0','')+'°');geoIn('#cPad','pad',e=>+e.value,e=>e.value+'%');
+$('#cFill').addEventListener('change',e=>{adj.sfill=e.target.checked?1:0;draw();commit()});
+$('#cStr').addEventListener('dblclick',()=>{adj.straight=0;syncGeo();draw();commit()});
+function syncGeo(){$('#cStr').value=adj.straight||0;$('#cStrO').textContent=(adj.straight||0)+'°';$('#cPad').value=adj.pad||0;$('#cPadO').textContent=(adj.pad||0)+'%';$('#cFill').checked=(adj.sfill??1)==1}
+const bgVal=()=>bg.mode==='none'?'transparent':bg.mode==='color'?bg.c1:'';
+const setBgFromGrid=(v,done)=>{if(v==='transparent')bg={...bg,mode:'none'};else bg={...bg,mode:'color',c1:v};syncBg();draw();if(done)commit()};
+const bgGrids=[colorGrid($('#bgGrid'),{value:'transparent',transparent:true,onPick:setBgFromGrid}),colorGrid($('#cBgGrid'),{value:'transparent',transparent:true,onPick:setBgFromGrid})];
 function syncResize(){if(base){$('#rw').value=base.width;$('#rh').value=base.height}}
 $('#rw').addEventListener('input',e=>{if(base)$('#rh').value=Math.round(e.target.value*base.height/base.width)||''});
 $('#rh').addEventListener('input',e=>{if(base)$('#rw').value=Math.round(e.target.value*base.width/base.height)||''});
@@ -673,6 +728,7 @@ const rnd=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)}
 function star(x,px,py,r,a){x.save();x.translate(px,py);x.globalAlpha=a;x.fillStyle='#fff';x.shadowColor='rgba(255,255,255,.9)';x.shadowBlur=r*1.4;x.beginPath();for(let i=0;i<8;i++){const g=i*Math.PI/4,rr=i%2?r*.22:r;x.lineTo(Math.cos(g)*rr,Math.sin(g)*rr)}x.closePath();x.fill();x.restore()}
 function prep(s){let ch=null;return{ch:()=>ch||(ch=(()=>{const w=s.width,h=s.height,r=clone(s),g=clone(s),rx=cx(r),gx=cx(g),a=rx.getImageData(0,0,w,h),b=gx.getImageData(0,0,w,h);for(let i=0;i<a.data.length;i+=4){a.data[i+1]=a.data[i+2]=0;b.data[i]=0}rx.putImageData(a,0,0);gx.putImageData(b,0,0);return{r,gb:g}})())}}
 const FX={
+  none:(x,s)=>x.drawImage(s,0,0),
   pulse:(x,s,t,W,H,k)=>{const c=1+.12*k*Math.sin(TAU*t);tr(x,s,W,H,{sx:c,sy:c})},
   heartbeat:(x,s,t,W,H,k)=>{const b=Math.exp(-(((t-.15)/.06)**2))+.7*Math.exp(-(((t-.38)/.06)**2)),c=1+.18*k*b;tr(x,s,W,H,{sx:c,sy:c})},
   zoom:(x,s,t,W,H,k)=>{const e=.5-.5*Math.cos(TAU*t),c=1+.35*k*e;tr(x,s,W,H,{sx:c,sy:c,dx:-W*.06*k*e,dy:-H*.03*k*e})},
@@ -693,17 +749,19 @@ const FX={
   sparkle:(x,s,t,W,H,k)=>{x.drawImage(s,0,0);const n=Math.round(6+16*k);for(let j=0;j<n;j++){const a=Math.max(0,Math.sin(TAU*(t+rnd(j*3.1))));if(a<.05)continue;star(x,rnd(j*1.7)*W,rnd(j*2.9)*H,Math.min(W,H)*(.025+.035*rnd(j*5.3))*a,a)}},
   snow:(x,s,t,W,H,k)=>{x.drawImage(s,0,0);const n=Math.round(30+100*k);x.fillStyle='#fff';for(let j=0;j<n;j++){const r=Math.min(W,H)*(.004+.009*rnd(j*4.7)),sp=1+Math.floor(rnd(j*8.1)*2),y=((rnd(j*2.3)+t*sp)%1)*(H+4*r)-2*r,xx=rnd(j*6.1)*W+Math.sin(TAU*(t*sp+rnd(j)))*W*.02;x.globalAlpha=.55+.45*rnd(j*9.9);x.beginPath();x.arc(xx,y,r,0,TAU);x.fill()}x.globalAlpha=1},
 };
-const FXN=[['pulse','Pulse'],['heartbeat','Heartbeat'],['zoom','Slow zoom'],['shake','Shake'],['spin','Spin'],['flip','Coin flip'],['bounce','Bounce'],['swing','Swing'],['jelly','Jelly'],['float','Float'],['wave','Wave'],['rainbow','Rainbow'],['glitch','Glitch'],['flicker','Flicker'],['fade','Fade in & out'],['sparkle','Sparkles'],['snow','Snow']];
+const FXN=[['none','No effect'],['pulse','Pulse'],['heartbeat','Heartbeat'],['zoom','Slow zoom'],['shake','Shake'],['spin','Spin'],['flip','Coin flip'],['bounce','Bounce'],['swing','Swing'],['jelly','Jelly'],['float','Float'],['wave','Wave'],['rainbow','Rainbow'],['glitch','Glitch'],['flicker','Flicker'],['fade','Fade in & out'],['sparkle','Sparkles'],['snow','Snow']];
 $('#fxs').innerHTML=FXN.map(([k,n])=>`<button class="chip${k==='pulse'?' on':''}" data-fx="${k}">${n}</button>`).join('');
 $('#fxs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;fx=b.dataset.fx;$$('#fxs .chip').forEach(c=>c.classList.toggle('on',c===b));updInfo()});
 $('#gk').addEventListener('input',e=>$('#gkO').textContent=e.target.value+'%');$('#gkO').textContent='60%';
 
 /* ---------- GIF sources ---------- */
-const G=()=>({w:+$('#gw').value,colors:+$('#gcol').value,dither:$('#gdith').checked,transparent:$('#gtrans').checked,boom:$('#gboom').checked,loop:$('#gloop').checked,k:+$('#gk').value/100,dur:+$('#gdur').value,fps:+$('#gfps').value,textStill:$('#gtxt').checked});
-const bgFor=o=>o.transparent?null:(bg.mode==='none'?{mode:'color',c1:'#ffffff'}:bg);
+const G=()=>({w:+$('#gw').value,colors:+$('#gcol').value,dither:$('#gdith').checked,transparent:gifBg==='transparent',gbg:gifBg,boom:$('#gboom').checked,loop:$('#gloop').checked,k:+$('#gk').value/100,dur:+$('#gdur').value,fps:+$('#gfps').value,lmode:$('#gLm .on')?.dataset.m||'own'});
+let gifBg='photo';try{gifBg=localStorage.getItem('glint.gifbg')||'photo'}catch{}
+const bgFor=o=>o.transparent?null:o.gbg&&o.gbg!=='photo'?{mode:'color',c1:o.gbg}:(bg.mode==='none'?{mode:'color',c1:'#ffffff'}:bg);
+colorGrid($('#gBgGrid'),{value:gifBg,transparent:true,photo:true,onPick:v=>{gifBg=v;store.set('gifbg',v);framesPv=null;pv=null;updInfo()}});
 const even=v=>Math.max(2,Math.round(v/2)*2);
-function fxStill(w,h,o){const L=layer(base,w,h,adj,7);if(!o.textStill){const c=clone(L);drawLayers(cx(c),w,h,layers);return c}return L}
-function fxFrame(x,w,h,t,still,P,o){x.clearRect(0,0,w,h);drawBg(x,w,h,bgFor(o));FX[fx](x,still,t,w,h,o.k,P);if(o.textStill)drawLayers(x,w,h,layers)}
+function fxStill(w,h,o){const L=layer(base,w,h,adj,7);if(o.lmode==='together'){const c=clone(L);drawLayers(cx(c),w,h,layers);return c}return L}
+function fxFrame(x,w,h,t,still,P,o){x.clearRect(0,0,w,h);drawBg(x,w,h,bgFor(o));FX[fx](x,still,t,w,h,o.k,P);if(o.lmode!=='together')drawLayers(x,w,h,layers,null,{t,k:o.k})}
 function frameShape(o){const f=$('#fshape').value,ar=f==='first'?photos[0].c.width/photos[0].c.height:+f;return[even(o.w),even(o.w/ar)]}
 function frameComp(ph,W,H,o){
   const ed=$('#fedits').checked,c=cv(W,H),x=cx(c);drawBg(x,W,H,bgFor(o));
@@ -755,7 +813,16 @@ function updInfo(){
 $('#p-gif').addEventListener('input',()=>{updInfo();framesPv=null});
 $('#p-gif').addEventListener('change',()=>{updInfo();framesPv=null});
 
-function setG(g){gsrc=g;$$('#gsrc .chip').forEach(c=>c.classList.toggle('on',c.dataset.g===g));['animate','frames','video'].forEach(k=>$('#g-'+k).style.display=k===g?'block':'none');$('#gtxt').closest('label');refreshStage();updHint();updInfo()}
+$('#gLm').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;$$('#gLm .chip').forEach(c=>c.classList.toggle('on',c===b));pv=null;renderGL()});
+function renderGL(){
+  const el=$('#gLayers');if(!el)return;el.textContent='';const tog=($('#gLm .on')?.dataset.m||'own')==='together';
+  if(!layers.length){el.innerHTML='<p class="note" style="margin:0">No layers yet. Add text or stickers in the Layers tab, then pick how each one moves here.</p>';return}
+  if(tog){el.innerHTML='<p class="note" style="margin:0">All layers move with the photo effect above.</p>';return}
+  for(let i=layers.length-1;i>=0;i--){const L=layers[i],r=document.createElement('div');r.className='lr';r.append(layerThumb(L));const n=document.createElement('span');n.textContent=layerName(L);r.append(n);
+    const s=document.createElement('select');s.setAttribute('aria-label','Animation for '+layerName(L));s.innerHTML=$('#lAnim').innerHTML;s.value=L.anim||'none';
+    s.addEventListener('change',()=>{L.anim=s.value;commit();syncLayers()});r.append(s);el.append(r)}
+}
+function setG(g){gsrc=g;$$('#gsrc .chip').forEach(c=>c.classList.toggle('on',c.dataset.g===g));['animate','frames','video'].forEach(k=>$('#g-'+k).style.display=k===g?'block':'none');renderGL();refreshStage();updHint();updInfo()}
 $('#gsrc').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)setG(b.dataset.g)});
 
 /* frames list */
@@ -807,13 +874,13 @@ function stopAnim(){if(anim){anim=false;pv=null;draw()}}
 function loop(now){
   if(!anim)return;const o=G();
   if(gsrc==='animate'&&base){
-    const[w,h]=pvSize(),k=[w,h,baseVer,JSON.stringify(adj),layKey(),o.textStill].join('|');
+    const[w,h]=pvSize(),k=[w,h,baseVer,JSON.stringify(adj),layKey(),o.lmode].join('|');
     if(!pv||pv.k!==k){const still=fxStill(w,h,o);pv={k,still,P:prep(still)}}
     sizeView(w,h);const n=Math.max(2,Math.round(o.dur*o.fps));let t=(now/1000/o.dur)%1;if(o.boom)t=t<.5?t*2:2-t*2;t=Math.floor(t*n)/n;
     fxFrame(vx,w,h,t,pv.still,pv.P,{...o});
   }else if(gsrc==='frames'&&photos.length){
     const o2={...o,w:Math.min(720,o.w*1.5)},[W,H]=frameShape(o2);
-    if(!framesPv||framesPv.W!==W||framesPv.H!==H||framesPv.v!==baseVer+JSON.stringify(adj)+layKey()+JSON.stringify(bg.mode)+o.transparent)framesPv={W,H,v:baseVer+JSON.stringify(adj)+layKey()+JSON.stringify(bg.mode)+o.transparent,c:photos.map(p=>frameComp(p.c,W,H,o2))};
+    if(!framesPv||framesPv.W!==W||framesPv.H!==H||framesPv.v!==baseVer+JSON.stringify(adj)+layKey()+JSON.stringify(bg.mode)+o.gbg)framesPv={W,H,v:baseVer+JSON.stringify(adj)+layKey()+JSON.stringify(bg.mode)+o.gbg,c:photos.map(p=>frameComp(p.c,W,H,o2))};
     sizeView(W,H);const i=Math.floor(now/+$('#fdelay').value)%framesPv.c.length;vx.clearRect(0,0,W,H);vx.drawImage(framesPv.c[i],0,0);
   }
   requestAnimationFrame(loop);
@@ -827,10 +894,10 @@ $('#busyCancel').addEventListener('click',()=>{cancel=true;hideBusy();refreshSta
 let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
 
 /* ---------- sync ---------- */
-function syncBg(){$$('#bgs .chip').forEach(c=>c.classList.toggle('on',c.dataset.bg===bg.mode));$('#bg1').value=bg.c1;$('#bg2').value=bg.c2}
+function syncBg(){bgGrids&&bgGrids.forEach(g=>g.set(bgVal()));$$('#bgs .chip').forEach(c=>c.classList.toggle('on',c.dataset.bg===bg.mode));$('#bg1').value=bg.c1;$('#bg2').value=bg.c2}
 function syncUI(){
   SL.forEach(([k])=>{$('#s-'+k).value=adj[k];$('#o-'+k).textContent=adj[k]});$('#invert').checked=!!adj.invert;
-  syncBg();syncLayers();syncResize();updUndo();lookSel();updInfo();
+  syncBg();syncGeo();syncLayers();syncResize();updUndo();lookSel();updInfo();
   if(tab==='looks'){lookDirty=true;renderLooks()}
 }
 
@@ -841,7 +908,7 @@ const t0=store.get('tab','adjust');setTab(['adjust','looks','cutout','layers','c
 updInfo();
 
 /* ---------- shared API for other modules (video editor) ---------- */
-window.Glint={toast,saveFile,FONTS,FILTER_OK,
+window.Glint={toast,saveFile,FONTS,FILTER_OK,colorGrid,
   getPhotos(){stash();return docs.map((d,i)=>{const st=docState(d,i);return{name:d.name,c:compose(st.src.width,st.src.height,{...st,bg:st.bg.mode==='none'?null:st.bg})}})},
   onHide(){stopAnim()},onShow(){refreshStage();draw()}};
 }

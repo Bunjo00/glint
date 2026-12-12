@@ -12,8 +12,9 @@ A simple photo editor and GIF maker that runs in the browser. It's one file with
 - **Looks**: 16 one-tap filters
 - **Cutout**: AI background removal, one-click removal of plain backgrounds, magic wand, eraser and restore brushes, and a new background (color, gradient or photo)
 - **Text**: meme-style captions with 6 fonts, outline and shadow
-- **Crop**: aspect presets, rotate, flip, resize
-- **GIF**: animate a photo (17 effects), turn photos into a slideshow GIF, turn video into a GIF, boomerang, transparent GIFs
+- **Crop**: aspect presets, straighten (tilt), space around the photo, fill empty areas with any color or transparency, rotate, flip, resize
+- **Color picker** everywhere: transparent, a grid of preset colors, any custom color, or pick from screen
+- **GIF**: animate a photo (17 effects) with each layer getting its own animation (spin, pop in, bounce, blink, color cycle and more) or moving together with the photo, any background color or transparent, turn photos into a slideshow GIF, turn video into a GIF, boomerang, transparent GIFs
 - **Save** as PNG, JPG, WebP or GIF, with undo/redo, drag-and-drop and paste
 
 ## Code layout
