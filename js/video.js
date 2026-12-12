@@ -34,7 +34,7 @@ const find=(k,id)=>(k==='clip'?clips:k==='text'?texts:audios).find(o=>o.id===id)
 
 /* history: top of hist is the current state */
 const snap=()=>({clips:clips.map(c=>({...c})),texts:texts.map(t=>({...t})),audios:audios.map(a=>({...a}))});
-function commit(){hist.push(snap());if(hist.length>80)hist.shift();fut=[];updUI()}
+function commit(){hist.push(snap());if(hist.length>80)hist.shift();fut=[];updUI();if(G.changed)G.changed()}
 function restore(s){clips=s.clips.map(c=>({...c}));texts=s.texts.map(t=>({...t}));audios=s.audios.map(a=>({...a}));if(sel&&!find(sel.k,sel.id))sel=null;if(playing)startAudio(T);updUI();drawFrame(T)}
 function undo(){if(hist.length<2)return;fut.push(hist.pop());restore(hist[hist.length-1])}
 function redo(){if(!fut.length)return;const s=fut.pop();hist.push(s);restore(s)}
@@ -64,16 +64,16 @@ function startAudio(t){
 
 /* ---------- media ---------- */
 const pool=$('#vPool');
-function mkMedia(url){
+function mkMedia(url,file){
   const v=document.createElement('video');v.src=url;v.preload='auto';v.playsInline=true;v.muted=false;pool.append(v);
-  const m={el:v,url,g:null};ensureAC();
+  const m={el:v,url,file,g:null};ensureAC();
   try{const n=ac.createMediaElementSource(v);m.g=ac.createGain();n.connect(m.g).connect(master)}catch{m.g=null}
   v.addEventListener('seeked',()=>{if(!playing)drawFrame(T)});return m;
 }
 const once=(el,ev)=>new Promise((res,rej)=>{const ok=()=>{cl();res()},bad=()=>{cl();rej()},cl=()=>{el.removeEventListener(ev,ok);el.removeEventListener('error',bad)};el.addEventListener(ev,ok);el.addEventListener('error',bad)});
 function thumbOf(src,sw,sh){const c=cv(160,90),t=c.getContext('2d'),k=Math.max(160/sw,90/sh);t.drawImage(src,(160-sw*k)/2,(90-sh*k)/2,sw*k,sh*k);return c.toDataURL('image/jpeg',.6)}
 async function addVideo(f){
-  const url=URL.createObjectURL(f),m=mkMedia(url);
+  const url=URL.createObjectURL(f),m=mkMedia(url,f);
   try{await once(m.el,'loadedmetadata')}catch{G.toast(`Your browser can't play ${f.name}`);return}
   const dur=m.el.duration;if(!isFinite(dur)||dur<=0){G.toast(`Could not read ${f.name}`);return}
   let thumb='';try{m.el.currentTime=Math.min(.5,dur/3);await once(m.el,'seeked');thumb=thumbOf(m.el,m.el.videoWidth,m.el.videoHeight);m.el.currentTime=0}catch{}
@@ -82,7 +82,7 @@ async function addVideo(f){
 async function canvasFrom(f){const b=await createImageBitmap(f),k=Math.min(1,2400/Math.max(b.width,b.height)),c=cv(b.width*k,b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c}
 function addImageClip(c,name){clips.push({id:nid(),kind:'image',name:name||'Photo',img:c,len:3,kb:true,look:'',fit:'fill',thumb:thumbOf(c,c.width,c.height)})}
 async function decode(f){ensureAC();const ab=await f.arrayBuffer();return await new Promise((res,rej)=>{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)})}
-function addAudioBuf(buf,name,start,o={}){audios.push({id:nid(),name,buf,start:Math.max(0,start),in:0,len:o.len||buf.duration,vol:o.vol??1,fi:0,fo:0,loop:!!o.loop,kind:o.kind||'music'})}
+function addAudioBuf(buf,name,start,o={}){audios.push({id:nid(),name,buf,start:Math.max(0,start),in:0,len:o.len||buf.duration,vol:o.vol??1,fi:0,fo:0,loop:!!o.loop,kind:o.kind||'music',src:o.src||null})}
 async function addFiles(files){
   ensureAC();let n=0;
   for(const f of files){
@@ -90,7 +90,7 @@ async function addFiles(files){
     try{
       if(ty.startsWith('video/')||/\.(mp4|webm|mov|m4v|mkv|ogv)$/.test(nm)){await addVideo(f);n++}
       else if(ty.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif)$/.test(nm)){addImageClip(await canvasFrom(f),f.name.replace(/\.[^.]+$/,''));n++}
-      else if(ty.startsWith('audio/')||/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/.test(nm)){addAudioBuf(await decode(f),f.name.replace(/\.[^.]+$/,''),T);n++}
+      else if(ty.startsWith('audio/')||/\.(mp3|wav|m4a|aac|ogg|oga|flac|opus)$/.test(nm)){addAudioBuf(await decode(f),f.name.replace(/\.[^.]+$/,''),T,{src:{blob:f}});n++}
       else G.toast(`Skipped ${f.name}`);
     }catch{G.toast(`Could not open ${f.name}`)}
   }
@@ -99,7 +99,7 @@ async function addFiles(files){
 $('#vAdd').addEventListener('click',()=>$('#vFiles').click());$('#vEmptyAdd').addEventListener('click',()=>$('#vFiles').click());
 $('#vFiles').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';addFiles(f)});
 $('#vMusic').addEventListener('click',()=>$('#vAudioFile').click());
-$('#vAudioFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';let n=0;for(const f of fs){try{addAudioBuf(await decode(f),f.name.replace(/\.[^.]+$/,''),T);n++}catch{G.toast(`Could not read the sound in ${f.name}`)}}if(n){commit();G.toast('Sound added at the playhead')}});
+$('#vAudioFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';let n=0;for(const f of fs){try{addAudioBuf(await decode(f),f.name.replace(/\.[^.]+$/,''),T,{src:{blob:f}});n++}catch{G.toast(`Could not read the sound in ${f.name}`)}}if(n){commit();G.toast('Sound added at the playhead')}});
 $('#vPhotos').addEventListener('click',()=>{const ps=G.getPhotos();if(!ps.length)return G.toast('Open some photos in Photo first');ps.forEach(p=>addImageClip(p.c,p.name));commit();drawFrame(T);G.toast(`Added ${ps.length} photo${ps.length>1?'s':''}`)});
 
 /* ---------- looks & text styles ---------- */
@@ -301,12 +301,12 @@ function bindProps(o){
 function split(){
   if(!sel)return G.toast('Select something on the timeline first');const o=find(sel.k,sel.id);layout();
   if(sel.k==='clip'){const lt=T-o.start,L=clipLen(o);if(lt<.1||lt>L-.1)return G.toast('Move the playhead inside the clip to split it');
-    const n={...o,id:nid()};if(o.kind==='video'){const cut=o.in+lt*o.speed;n.in=cut;n.m=mkMedia(o.m.url);o.out=cut}else{n.len=L-lt;o.len=lt}clips.splice(clips.indexOf(o)+1,0,n)}
+    const n={...o,id:nid()};if(o.kind==='video'){const cut=o.in+lt*o.speed;n.in=cut;n.m=mkMedia(o.m.url,o.m.file);o.out=cut}else{n.len=L-lt;o.len=lt}clips.splice(clips.indexOf(o)+1,0,n)}
   else{const lt=T-o.start;if(lt<.1||lt>o.len-.1)return G.toast('Move the playhead inside it to split');const n={...o,id:nid(),start:T,len:o.len-lt};if(sel.k==='audio')n.in=o.loop?(o.in+lt)%o.buf.duration:o.in+lt;o.len=lt;(sel.k==='text'?texts:audios).push(n)}
   commit();drawFrame(T);G.toast('Split');
 }
 function del(){if(!sel)return;const k=sel.k,arr=k==='clip'?clips:k==='text'?texts:audios,i=arr.findIndex(o=>o.id===sel.id);if(i<0)return;arr.splice(i,1);sel=null;commit();if(playing)startAudio(T);drawFrame(T)}
-function dup(){if(!sel)return;const o=find(sel.k,sel.id);let n;if(sel.k==='clip'){n={...o,id:nid()};if(o.kind==='video')n.m=mkMedia(o.m.url);clips.splice(clips.indexOf(o)+1,0,n)}else{n={...o,id:nid(),start:o.start+o.len};(sel.k==='text'?texts:audios).push(n)}sel={k:sel.k,id:n.id};commit();drawFrame(T)}
+function dup(){if(!sel)return;const o=find(sel.k,sel.id);let n;if(sel.k==='clip'){n={...o,id:nid()};if(o.kind==='video')n.m=mkMedia(o.m.url,o.m.file);clips.splice(clips.indexOf(o)+1,0,n)}else{n={...o,id:nid(),start:o.start+o.len};(sel.k==='text'?texts:audios).push(n)}sel={k:sel.k,id:n.id};commit();drawFrame(T)}
 $('#vSplit').addEventListener('click',split);$('#vDel').addEventListener('click',del);
 $('#vUndo').addEventListener('click',undo);$('#vRedo').addEventListener('click',redo);
 function updUI(){renderTL();renderProps();$('#vUndo').disabled=hist.length<2;$('#vRedo').disabled=!fut.length}
@@ -314,7 +314,7 @@ function updUI(){renderTL();renderProps();$('#vUndo').disabled=hist.length<2;$('
 /* ---------- project settings ---------- */
 $('#vAspect').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;aspect=b.dataset.a;$$('#vAspect .chip').forEach(c=>c.classList.toggle('on',c===b));setRes()});
 $('#vFade').addEventListener('change',()=>drawFrame(T));
-G.colorGrid($('#vBgGrid'),{value:vbg,onPick:v=>{vbg=v;try{localStorage.setItem('glint.vbg',v)}catch{}drawFrame(T)}});
+const vbgGrid=G.colorGrid($('#vBgGrid'),{value:vbg,onPick:v=>{vbg=v;try{localStorage.setItem('glint.vbg',v)}catch{}drawFrame(T)}});
 
 /* ---------- sound library, synthesized in the browser ---------- */
 const SR=44100;
@@ -370,7 +370,7 @@ const getSnd=n=>{const s=SFX.find(q=>q[0]===n);if(s)return render(n,s[1],s[2]);c
   const b=e.target.closest('button');if(!b)return;const n=b.dataset.n||b.dataset.p,buf=await getSnd(n);
   if(b.dataset.p)return preview(buf);
   const isBeat=id==='#vBeats',vidEnd=layout();
-  addAudioBuf(buf,n,isBeat?0:T,isBeat?{loop:true,len:vidEnd>1?vidEnd:buf.duration,vol:.6,kind:'beat'}:{kind:'sfx'});
+  addAudioBuf(buf,n,isBeat?0:T,isBeat?{loop:true,len:vidEnd>1?vidEnd:buf.duration,vol:.6,kind:'beat',src:{synth:n}}:{kind:'sfx',src:{synth:n}});
   commit();G.toast(isBeat?'Beat added under your video':'Sound added at the playhead');
 }));
 
@@ -382,7 +382,7 @@ $('#vRec').addEventListener('click',async()=>{
     ensureAC();const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
     const r=new MediaRecorder(st),ch=[],start=T;r.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
     r.onstop=async()=>{st.getTracks().forEach(t=>t.stop());recSt=null;$('#vRec').textContent='Record voiceover';$('#vRec').classList.remove('pri');
-      try{const buf=await decode(new Blob(ch,{type:r.mimeType}));addAudioBuf(buf,'Voiceover',start,{kind:'voice'});commit();G.toast('Voiceover added')}catch{G.toast('Could not save the recording')}};
+      try{const vb=new Blob(ch,{type:r.mimeType}),buf=await decode(vb);addAudioBuf(buf,'Voiceover',start,{kind:'voice',src:{blob:vb}});commit();G.toast('Voiceover added')}catch{G.toast('Could not save the recording')}};
     r.start();recSt={r};$('#vRec').textContent='Stop recording';$('#vRec').classList.add('pri');G.toast('Recording. Press play to talk over the video.');
   }catch{G.toast('Microphone not available here. Open the site from your own link (like GitHub Pages) and allow the mic.')}
 });
@@ -426,6 +426,29 @@ document.addEventListener('keydown',e=>{
 });
 addEventListener('drop',e=>{if(document.body.dataset.mode!=='video')return;e.preventDefault();const fs=[...(e.dataTransfer?.files||[])];if(fs.length)addFiles(fs)});
 addEventListener('resize',()=>{if(document.body.dataset.mode==='video')movePH()});
+
+/* ---------- save / load for the projects module ---------- */
+G.setMode=setMode;
+G.video={
+  serialize(){return{aspect,quality,vbg,fade:$('#vFade').checked,
+    clips:clips.map(c=>c.kind==='video'?{kind:'video',name:c.name,file:c.m.file,dur:c.dur,in:c.in,out:c.out,speed:c.speed,vol:c.vol,look:c.look,fit:c.fit,thumb:c.thumb}:{kind:'image',name:c.name,img:c.img,len:c.len,kb:c.kb,look:c.look,fit:c.fit,thumb:c.thumb}),
+    texts:texts.map(({_bb,...t})=>t),audios:audios.filter(a=>a.src).map(({buf,...a})=>a)}},
+  async load(d){
+    stop();sel=null;clips=[];texts=[];audios=[];
+    if(d){aspect=d.aspect||'16:9';quality=d.quality||720;vbg=d.vbg||'#000000';$('#vFade').checked=d.fade!==false;
+      for(const c of d.clips||[]){try{
+        if(c.kind==='video'&&c.file){const m=mkMedia(URL.createObjectURL(c.file),c.file);await once(m.el,'loadedmetadata');const{file,...rest}=c;clips.push({...rest,id:nid(),m})}
+        else if(c.img)clips.push({...c,id:nid(),img:await canvasFrom(c.img)})}catch{}}
+      texts=(d.texts||[]).map(t=>({...t,id:nid()}));
+      for(const a of d.audios||[]){try{const buf=a.src.synth?await getSnd(a.src.synth):await decode(a.src.blob);audios.push({...a,id:nid(),buf})}catch{}}}
+    else{aspect='16:9';quality=720}
+    $$('#vAspect .chip').forEach(c=>c.classList.toggle('on',c.dataset.a===aspect));$$('#vQual .chip').forEach(c=>c.classList.toggle('on',+c.dataset.q===quality));vbgGrid.set(vbg);
+    hist=[snap()];fut=[];T=0;setRes();updUI();drawFrame(0);
+  },
+  clear(){return G.video.load(null)},
+  hasWork:()=>!!(clips.length||texts.length||audios.length),
+  thumbURL(){if(!clips.length&&!texts.length)return'';drawFrame(Math.min(1,duration()/2));const c=cv(240,240*H/W);c.getContext('2d').drawImage(vcan,0,0,c.width,c.height);drawFrame(T);return c.toDataURL('image/jpeg',.75)}
+};
 
 /* ---------- start ---------- */
 setRes();updUI();updPlay();

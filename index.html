@@ -25,6 +25,17 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1
 .brand svg{width:30px;height:30px}
 .brand small{font-weight:400;font-size:14px;color:var(--mute)}
 [hidden]{display:none!important}
+#saveState{font-size:13px;color:var(--mute);min-width:70px}
+.pjs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.pj{border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden;display:flex;flex-direction:column}
+.pj.on{border-color:var(--acc)}
+.pjo{border:0;background:none;padding:0;cursor:pointer;text-align:left;display:flex;flex-direction:column;color:var(--ink)}
+.pjo img,.pjx{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:repeating-conic-gradient(light-dark(#e2dfd8,#2a2c33) 0 25%,transparent 0 50%) 0 0/14px 14px}
+.pjo b{font-size:15px;padding:8px 10px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pjo small{font-size:13px;color:var(--mute);padding:0 10px 8px}
+.pj .row{padding:0 8px 8px;gap:6px}.pj .mini{flex:1;font-size:13px}
+.pj .mini.pri{background:var(--acc);color:#fff;border-color:transparent}
+#projM .box{width:min(720px,100%)}
 .seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;margin-right:auto}
 .seg button{min-height:36px;padding:0 16px;border:0;border-radius:9px;background:none;cursor:pointer;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -40,6 +51,7 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1
 </style>
 <header>
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ff5a36"/><path d="M16 6l2.6 7.4L26 16l-7.4 2.6L16 26l-2.6-7.4L6 16l7.4-2.6z" fill="#fff"/></svg><span class="bt">Glint</span> <small>photo, GIF &amp; video studio</small></div>
+  <button class="btn" id="projBtn" title="Your saved projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span class="hide-s">Projects</span></button><span id="saveState" class="hide-s"></span>
   <div class="seg" id="modeSeg" role="tablist" aria-label="Editor"><button data-m="photo" class="on" role="tab">Photo</button><button data-m="video" role="tab">Video</button></div>
   <button class="btn ph-only" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="hide-s">New design</span></button>
   <button class="btn ph-only" id="openBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3M12 4v12M7 9l5-5 5 5"/></svg><span class="hide-s">Add photos</span></button>
@@ -250,6 +262,9 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
         <div id="pShape"><div class="row"><label class="field" style="flex:1">Color</label><input type="color" id="shColor" aria-label="Shape color"></div></div>
         <div id="pImg">
           <div class="row"><button class="btn" id="imFlip">Flip</button><button class="btn" id="imCut">Remove background</button></div>
+          <h3>Adjust this image</h3>
+          <div id="lAdj"></div>
+          <div class="row"><button class="btn" id="lAdjMatch">Match the photo's look</button><button class="btn" id="lAdjReset">Reset</button></div>
         </div>
         <div class="sl" style="margin-top:12px"><label for="lOp">Opacity</label><output id="lOpO"></output><input type="range" id="lOp" min="5" max="100"></div>
         <div class="sl"><label for="lRot">Rotate</label><output id="lRotO"></output><input type="range" id="lRot" min="-180" max="180"></div>
@@ -495,7 +510,23 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
     <div class="sl" style="margin-top:12px" id="eqRow"><label for="eq">Quality</label><output id="eqO">90</output><input type="range" id="eq" min="40" max="100" value="90"></div>
     <label class="field" style="margin-top:8px">File name<input class="inp" id="ename" value="glint-photo"></label>
     <div class="row" style="margin-top:16px"><button class="btn" id="eCopy">Copy image</button><button class="btn pri" id="eSave">Save</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="expProj">Download editable project file</button></div>
+    <p class="note">Saved pictures are flat. To change layers or text later, keep the project: it saves by itself in Projects, or download the project file.</p>
     <div class="row" style="margin-top:8px"><button class="btn" data-close>Close</button></div>
+  </div>
+</div>
+<div class="modal" id="projM" role="dialog" aria-modal="true" aria-labelledby="projH">
+  <div class="box">
+    <h2 id="projH">Projects</h2>
+    <label class="field">This project's name<input class="inp" id="pjName" placeholder="Untitled project"></label>
+    <p class="note" style="margin:6px 0 0">Your work saves by itself in this browser: photos, layers, cut-outs, the video timeline and sounds. <span id="pjState"></span></p>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="pjNew">New project</button><button class="btn" id="pjCopy">Save a copy</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="pjDown">Download project file</button><button class="btn" id="pjImport">Open project file…</button></div>
+    <input type="file" id="pjFile" accept=".zip,application/zip" hidden>
+    <p class="note">A project file (.glint.zip) keeps everything editable. Open it here later, on another device, or send it to a friend so they can keep editing.</p>
+    <h3>Saved in this browser</h3>
+    <div class="pjs" id="pjList"></div>
+    <div class="row" style="margin-top:14px"><button class="btn" data-close>Close</button></div>
   </div>
 </div>
 <div class="modal" id="newM" role="dialog" aria-modal="true" aria-labelledby="newH">
@@ -538,5 +569,6 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 
 <script src="js/photo.js"></script>
 <script src="js/video.js"></script>
+<script src="js/projects.js"></script>
 </body>
 </html>
