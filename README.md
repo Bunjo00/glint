@@ -22,6 +22,6 @@ A simple photo editor and GIF maker that runs in the browser. It's one file with
 - `js/video.js`: video and sound editor (talks to the photo module only through `window.Glint`)
 
 ## Run it
-Open `index.html` through a web server (opening it as a plain file can block the scripts in some browsers), or put it on any static web host (GitHub Pages, Netlify, Cloudflare Pages, Vercel and so on).
+Open `index.html` in a browser, or put it on any static web host (GitHub Pages, Netlify, Cloudflare Pages, Vercel and so on).
 
 The first time someone uses the AI background remover, it downloads its model (about 40 MB) from the internet.
