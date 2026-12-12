@@ -918,7 +918,7 @@ const t0=store.get('tab','adjust');setTab(['adjust','looks','cutout','layers','c
 updInfo();
 
 /* ---------- shared API for other modules (video editor) ---------- */
-window.Glint={toast,saveFile,FONTS,FILTER_OK,colorGrid,
+window.Glint={toast,saveFile,FONTS,FILTER_OK,colorGrid,ANIM_LIST,FX,prep,
   getPhotos(){stash();return docs.map((d,i)=>{const st=docState(d,i);return{name:d.name,c:compose(st.src.width,st.src.height,{...st,bg:st.bg.mode==='none'?null:st.bg})}})},
   onHide(){stopAnim()},onShow(){refreshStage();draw()},zip,
   openExport(){if(base)$('#exp').classList.add('on')},
