@@ -586,6 +586,73 @@ const SIZES=[['Instagram post',1080,1080],['Story / Reel',1080,1920],['Portrait 
 $('#sizes').innerHTML=SIZES.map(([n,w,h],i)=>`<button class="chip${i?'':' on'}" data-i="${i}">${n}<br><small>${w} × ${h}</small></button>`).join('');
 $('#sizes').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const[,w,h]=SIZES[+b.dataset.i];$('#nw').value=w;$('#nh').value=h;$$('#sizes .chip').forEach(c=>c.classList.toggle('on',c===b))});
 $('#newBtn').addEventListener('click',()=>$('#newM').classList.add('on'));
+/* ---------- combine photos (collage) ---------- */
+let colSrc=[],colOrder=[],colLay='',colW=1080,colH=1080,colBgV='#ffffff';
+const R=(x,y,w,h,f)=>[x,y,w,h,f];
+function gridRects(n,rowsFirst){const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),out=[];for(let i=0;i<n;i++){const r=Math.floor(i/cols),inRow=r===rows-1?n-r*cols:cols,c=i-r*cols;out.push(R(c/inRow,r/rows,1/inRow,1/rows))}return out}
+function layoutsFor(n){
+  if(n<=1)return[['full','Full',[R(0,0,1,1)]]];
+  if(n===2)return[['side','Side by side',[R(0,0,.5,1),R(.5,0,.5,1)]],['stack','Top & bottom',[R(0,0,1,.5),R(0,.5,1,.5)]],['pip','Photo in photo',[R(0,0,1,1,'full'),R(.56,.56,.38,.38,'pip')]],['blend','Blend together',[R(0,0,1,1,'full'),R(0,0,1,1,'blend')]]];
+  const rows=n=>Array.from({length:n},(_,i)=>R(i/n,0,1/n,1)),cols=n=>Array.from({length:n},(_,i)=>R(0,i/n,1,1/n));
+  if(n===3)return[['bigL','Big + 2',[R(0,0,.6,1),R(.6,0,.4,.5),R(.6,.5,.4,.5)]],['bigT','Big top + 2',[R(0,0,1,.6),R(0,.6,.5,.4),R(.5,.6,.5,.4)]],['row','In a row',rows(3)],['col','Stacked',cols(3)]];
+  if(n===4)return[['grid','Grid',gridRects(4)],['bigL','Big + 3',[R(0,0,.62,1),R(.62,0,.38,1/3),R(.62,1/3,.38,1/3),R(.62,2/3,.38,1/3)]],['bigT','Big top + 3',[R(0,0,1,.62),R(0,.62,1/3,.38),R(1/3,.62,1/3,.38),R(2/3,.62,1/3,.38)]],['row','In a row',rows(4)]];
+  return[['grid','Grid',gridRects(n)],['row','In a row',rows(n)],['col','Stacked',cols(n)]];
+}
+function cellImg(src,w,h,rad){
+  const c=cv(w,h),x=cx(c),k=Math.max(w/src.width,h/src.height);x.imageSmoothingQuality='high';
+  if(rad>0){x.beginPath();x.roundRect(0,0,w,h,rad);x.clip()}
+  x.drawImage(src,(w-src.width*k)/2,(h-src.height*k)/2,src.width*k,src.height*k);return c;
+}
+function collageCells(W,H){
+  const lay=layoutsFor(colOrder.length).find(l=>l[0]===colLay)||layoutsFor(colOrder.length)[0],g=+$('#colGap').value*W/1080,rp=+$('#colRad').value/100;
+  return lay[2].map((r,i)=>{let x0,y0,w,h;const f=r[4];
+    if(f==='full'||f==='blend'){x0=0;y0=0;w=W;h=H}
+    else if(f==='pip'){const m=Math.min(W,H);w=r[2]*m*1.15;h=w*H/W;x0=W-w-Math.max(g,W*.05);y0=H-h-Math.max(g,H*.05)}
+    else{x0=r[0]*(W-g)+g;y0=r[1]*(H-g)+g;w=r[2]*(W-g)-g;h=r[3]*(H-g)-g}
+    w=Math.max(4,w);h=Math.max(4,h);const rad=f==='pip'?Math.min(w,h)*Math.max(rp,.08)/2:f==='full'||f==='blend'?0:Math.min(w,h)*rp/2;
+    return{x0,y0,w,h,rad,f,src:colSrc[colOrder[i]].c,name:colSrc[colOrder[i]].name};
+  });
+}
+function colPreview(){
+  const pv=$('#colPv'),s=260/Math.max(colW,colH),W=Math.round(colW*s),H=Math.round(colH*s);pv.width=W;pv.height=H;const x=pv.getContext('2d');x.clearRect(0,0,W,H);
+  if(colBgV!=='transparent'){x.fillStyle=colBgV;x.fillRect(0,0,W,H)}
+  if(!colOrder.length){$('#colInfo').textContent='Tap photos on the left to add them.';return}
+  collageCells(W,H).forEach(c=>{x.save();x.globalAlpha=c.f==='blend'?.5:1;if(c.f==='pip'){x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=8}x.drawImage(cellImg(c.src,Math.round(c.w),Math.round(c.h),c.rad),c.x0,c.y0);x.restore()});
+  $('#colInfo').textContent=`${colOrder.length} photo${colOrder.length>1?'s':''} · ${colW} × ${colH}`;
+}
+function colLays(){
+  const ls=layoutsFor(colOrder.length);if(!ls.find(l=>l[0]===colLay))colLay=ls[0][0];
+  $('#colLay').innerHTML=ls.map(([k,n])=>`<button class="chip${k===colLay?' on':''}" data-k="${k}">${n}</button>`).join('');
+}
+function colRender(){
+  $('#colPick').innerHTML=colSrc.map((s,i)=>{const o=colOrder.indexOf(i);return`<button data-i="${i}" class="${o>=0?'on':''}" aria-label="Photo ${i+1}"><canvas width="1" height="1"></canvas>${o>=0?`<b>${o+1}</b>`:''}</button>`}).join('');
+  $$('#colPick canvas').forEach((c,i)=>{c.width=c.height=96;drawCover(c.getContext('2d'),colSrc[i].c,96,96)});
+  colLays();colPreview();$('#colGo').disabled=colOrder.length<1;
+}
+const capC=c=>{const k=Math.min(1,2200/Math.max(c.width,c.height));if(k===1)return c;const o=cv(c.width*k,c.height*k);cx(o).drawImage(c,0,0,o.width,o.height);return o};
+function openCollage(){
+  stash();colSrc=docs.map((d,i)=>{const st=docState(d,i),k=Math.min(1,2200/Math.max(st.src.width,st.src.height));return{c:compose(st.src.width*k,st.src.height*k,{...st,bg:st.bg.mode==='none'?null:st.bg}),name:d.name}});
+  colOrder=colSrc.length>=2&&!isSample?[0,1]:[];colRender();$('#colM').classList.add('on');
+}
+$('#colBtn').addEventListener('click',openCollage);
+$('#nCol').addEventListener('click',()=>{$('#newM').classList.remove('on');openCollage()});
+$('#colPick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,o=colOrder.indexOf(i);if(o>=0)colOrder.splice(o,1);else colOrder.push(i);colRender()});
+$('#colAdd').addEventListener('click',()=>$('#colFile').click());
+$('#colFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{colSrc.push({c:await fileToCanvas(f,2200),name:f.name.replace(/\.[^.]+$/,'')});colOrder.push(colSrc.length-1)}catch{toast('Could not open '+f.name)}}colRender()});
+$('#colLay').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;colLay=b.dataset.k;colLays();colPreview()});
+$('#colSize').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;colW=+b.dataset.w;colH=+b.dataset.h;$$('#colSize .chip').forEach(c=>c.classList.toggle('on',c===b));colPreview()});
+$('#colGap').addEventListener('input',e=>{$('#colGapO').textContent=e.target.value+' px';colPreview()});
+$('#colRad').addEventListener('input',e=>{$('#colRadO').textContent=e.target.value+'%';colPreview()});
+colorGrid($('#colBg'),{value:colBgV,transparent:true,onPick:v=>{colBgV=v;colPreview()}});
+$('#colGo').addEventListener('click',()=>{
+  if(!colOrder.length)return toast('Pick at least one photo');
+  const W=colW,H=colH,cells=collageCells(W,H),ls=cells.map((c,i)=>({type:'image',img:cellImg(capC(c.src),Math.round(c.w),Math.round(c.h),c.rad),x:(c.x0+c.w/2)/W,y:(c.y0+c.h/2)/H,w:c.w/W,rot:0,op:c.f==='blend'?.5:1,hide:false,shadow:c.f==='pip',name:c.name||('Photo '+(i+1))}));
+  if(isSample){docs=[];cur=-1;isSample=false}stash();
+  const d=newDoc(cv(W,H),'collage',ls);if(colBgV!=='transparent'){d.bg={mode:'color',c1:colBgV,c2:'#2747d8',img:null};d.hist[0].bg={...d.bg}}
+  $('#colM').classList.remove('on');cur=-1;activate(docs.length-1);updThumb(d);setTab('layers');changed();
+  toast('Done. Each photo is its own layer: drag, resize, adjust it or remove its background.');
+});
+
 $('#nGo').addEventListener('click',()=>{
   const w=Math.round(+$('#nw').value),h=Math.round(+$('#nh').value);if(!(w>=16&&h>=16&&w<=6000&&h<=6000))return toast('Pick a size between 16 and 6000 pixels');
   $('#newM').classList.remove('on');if(isSample){docs=[];cur=-1;isSample=false}stash();

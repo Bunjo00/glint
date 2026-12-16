@@ -36,6 +36,16 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1
 .pj .row{padding:0 8px 8px;gap:6px}.pj .mini{flex:1;font-size:13px}
 .pj .mini.pri{background:var(--acc);color:#fff;border-color:transparent}
 #projM .box{width:min(720px,100%)}
+.colw{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
+.colpv{position:sticky;top:0}
+.colpv canvas{width:100%;height:auto;border-radius:8px;background:repeating-conic-gradient(light-dark(#d4d1ca,#26282e) 0 25%,light-dark(#f7f6f3,#1b1c21) 0 50%) 0 0/16px 16px}
+@media(max-width:640px){.colw{grid-template-columns:1fr}.colpv{position:static;max-width:200px;margin:0 auto;order:-1}}
+@media(max-width:1440px){.brand small{display:none}}
+@media(min-width:601px){header{flex-wrap:nowrap}#saveState{min-width:0}}
+.colpick button{position:relative;padding:0;overflow:hidden}
+.colpick canvas{width:100%;height:100%;object-fit:cover}
+.colpick button.on{outline:3px solid var(--acc);outline-offset:1px}
+.colpick b{position:absolute;top:3px;left:3px;min-width:20px;height:20px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;line-height:20px;text-align:center}
 .seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;margin-right:auto}
 .seg button{min-height:36px;padding:0 16px;border:0;border-radius:9px;background:none;cursor:pointer;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -172,7 +182,7 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
     <div id="hint"></div>
     <div id="busy" role="status"><div id="busyT">Working…</div><div class="bar"><i id="busyBar"></i></div><button class="btn" id="busyCancel">Cancel</button></div>
   </section>
-  <div id="stripBar"><span id="stripN"></span><div id="strip" aria-label="Your photos"></div><button class="btn pri" id="allBtn">Apply to all</button></div>
+  <div id="stripBar"><span id="stripN"></span><div id="strip" aria-label="Your photos"></div><button class="btn" id="colBtn">Combine photos</button><button class="btn pri" id="allBtn">Apply to all</button></div>
   </div>
 
   <aside>
@@ -529,6 +539,27 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
     <div class="row" style="margin-top:14px"><button class="btn" data-close>Close</button></div>
   </div>
 </div>
+<div class="modal" id="colM" role="dialog" aria-modal="true" aria-labelledby="colH">
+  <div class="box" style="width:min(680px,100%)">
+    <h2 id="colH">Combine photos</h2>
+    <div class="colw">
+      <div>
+        <h3 style="margin-top:0">1. Pick photos <span style="font-weight:400">· in the order you tap them</span></h3>
+        <div class="pick colpick" id="colPick"></div>
+        <button class="btn" id="colAdd" style="margin-top:8px">Add photos…</button>
+        <input type="file" id="colFile" accept="image/*" multiple hidden>
+        <h3>2. Layout</h3><div class="chips" id="colLay"></div>
+        <h3>3. Size</h3>
+        <div class="chips" id="colSize" style="grid-template-columns:repeat(4,1fr)"><button class="chip on" data-w="1080" data-h="1080">Square</button><button class="chip" data-w="1080" data-h="1350">Portrait</button><button class="chip" data-w="1080" data-h="1920">Story</button><button class="chip" data-w="1920" data-h="1080">Wide</button></div>
+        <div class="sl" style="margin-top:12px"><label for="colGap">Space between</label><output id="colGapO">16 px</output><input type="range" id="colGap" min="0" max="80" value="16"></div>
+        <div class="sl"><label for="colRad">Rounded corners</label><output id="colRadO">0%</output><input type="range" id="colRad" min="0" max="50" value="0"></div>
+        <h3>4. Background</h3><div id="colBg"></div>
+      </div>
+      <div class="colpv"><canvas id="colPv" width="300" height="300" aria-label="Collage preview"></canvas><p class="note" id="colInfo"></p></div>
+    </div>
+    <div class="row" style="margin-top:16px"><button class="btn" data-close>Cancel</button><button class="btn pri" id="colGo">Create</button></div>
+  </div>
+</div>
 <div class="modal" id="newM" role="dialog" aria-modal="true" aria-labelledby="newH">
   <div class="box">
     <h2 id="newH">New design</h2>
@@ -536,6 +567,7 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
     <div class="grid2" style="margin-top:12px"><label class="field">Width<input class="inp" type="number" id="nw" value="1080" min="16" max="6000"></label><label class="field">Height<input class="inp" type="number" id="nh" value="1080" min="16" max="6000"></label></div>
     <div class="row" style="margin-top:12px"><span class="field" style="flex:1">Background color</span><input type="color" id="ncol" value="#ffffff" aria-label="Background color"><label class="chk"><input type="checkbox" id="ntr"> Transparent</label></div>
     <div class="row" style="margin-top:16px"><button class="btn" data-close>Cancel</button><button class="btn pri" id="nGo">Create</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="nCol">Or combine photos into a collage…</button></div>
   </div>
 </div>
 <div class="modal" id="allM" role="dialog" aria-modal="true" aria-labelledby="allH">
@@ -567,8 +599,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 </div>
 <div id="toast" role="status"></div>
 
-<script src="js/photo.js?v=1797097181"></script>
-<script src="js/video.js?v=1797097181"></script>
-<script src="js/projects.js?v=1797097181"></script>
+<script src="js/photo.js?v=1797415173"></script>
+<script src="js/video.js?v=1797415173"></script>
+<script src="js/projects.js?v=1797415173"></script>
 </body>
 </html>

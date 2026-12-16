@@ -3,6 +3,7 @@
 A simple photo editor and GIF maker that runs in the browser. It's one file with nothing to install, and photos are never uploaded because everything happens on your own device.
 
 ## Features
+- **Combine photos**: put 2 or more photos together side by side, top and bottom, in grids, photo-in-photo or blended, with spacing, rounded corners and any background. Every photo stays its own editable layer
 - **Projects and autosave**: everything saves by itself in your browser and reopens where you left off. Keep many projects, copy or delete them, and download an editable project file (`.glint.zip`) to continue on another device or share with a friend
 - **Per-layer editing**: every image layer has its own brightness, contrast, saturation, warmth, hue, shadows and blur, and every layer can use any of the 21 animation effects
 - **Video editor** (Video mode): timeline with video and photo clips, text with animations, music, voiceover and built-in sound effects and beats. Trim, split, reorder, speed, volume, fades and looks. Exports MP4 (or WebM) in 720p or 1080p
