@@ -82,7 +82,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 370px;min-height:0}
 .th canvas{width:100%;height:100%;object-fit:cover;display:block}
 .th.on{border-color:var(--acc)}
 .th .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:13px;line-height:22px;text-align:center;display:none}
-.th:hover .x,.th.on .x{display:block}
+.th .x{display:block}
+.th .x:hover{background:#e5372a}
 .th.add{border:2px dashed var(--line);font-size:28px;color:var(--mute);display:flex;align-items:center;justify-content:center}
 #stripBar .btn{flex:none}
 #stripN{font-size:14px;color:var(--mute);flex:none}
@@ -180,6 +181,7 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
     <video id="vid" muted playsinline controls loop></video>
     <div id="msg"></div>
     <div id="hint"></div>
+    <div id="selBar" hidden><button id="sbDup">Duplicate</button><button id="sbDel" class="del">Delete</button></div>
     <div id="busy" role="status"><div id="busyT">Working…</div><div class="bar"><i id="busyBar"></i></div><button class="btn" id="busyCancel">Cancel</button></div>
   </section>
   <div id="stripBar"><span id="stripN"></span><div id="strip" aria-label="Your photos"></div><button class="btn" id="colBtn">Combine photos</button><button class="btn pri" id="allBtn">Apply to all</button></div>
@@ -504,6 +506,11 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 .box{background:var(--panel);border-radius:18px;padding:20px;width:min(460px,100%);max-height:94dvh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .box h2{margin:0 0 14px;font-size:22px}
 .box img{display:block;max-width:100%;max-height:52vh;margin:0 auto 12px;border-radius:8px;background:repeating-conic-gradient(light-dark(#d4d1ca,#26282e) 0 25%,light-dark(#f7f6f3,#1b1c21) 0 50%) 0 0/18px 18px}
+#selBar{position:absolute;z-index:4;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;box-shadow:0 6px 20px rgba(0,0,0,.3);transform:translateX(-50%)}
+#selBar button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:none;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink)}
+#selBar button:hover{background:var(--soft)}
+#selBar .del{color:#e5372a}
+#toast button{margin-left:12px;border:0;background:var(--acc);color:#fff;border-radius:8px;padding:5px 12px;font-weight:600;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:.2s;z-index:30;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -599,8 +606,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 </div>
 <div id="toast" role="status"></div>
 
-<script src="js/photo.js?v=1797415173"></script>
-<script src="js/video.js?v=1797415173"></script>
-<script src="js/projects.js?v=1797415173"></script>
+<script src="js/photo.js?v=1797415518"></script>
+<script src="js/video.js?v=1797415518"></script>
+<script src="js/projects.js?v=1797415518"></script>
 </body>
 </html>
