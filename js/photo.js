@@ -436,7 +436,7 @@ function syncLayers(){if(tab==='gif')renderGL();
       else{sel=i;setTool('move')}
       syncLayers();draw()});
     list.append(r)}
-  if(base){const r=document.createElement('div');r.className='lr base';const c=cv(80,80);const k=Math.min(80/base.width,80/base.height);c.getContext('2d').drawImage(base,(80-base.width*k)/2,(80-base.height*k)/2,base.width*k,base.height*k);r.append(c);const n=document.createElement('span');n.textContent='Photo (edit it in Adjust and Cutout)';r.append(n);list.append(r)}
+  if(base){const r=document.createElement('div');r.className='lr base';const c=cv(80,80);const k=Math.min(80/base.width,80/base.height);c.getContext('2d').drawImage(base,(80-base.width*k)/2,(80-base.height*k)/2,base.width*k,base.height*k);r.append(c);const n=document.createElement('span');n.textContent=base._blank?'Background (color is in Crop)':'Photo (edit it in Adjust and Cutout)';r.append(n);if(!base._blank){const mv=document.createElement('button');mv.className='mini';mv.textContent='Make movable';mv.style.padding='0 8px';mv.title='Turn the photo into a layer you can move and resize';mv.addEventListener('click',photoToLayer);r.append(mv)}list.append(r)}
   $('#fromDocs').hidden=docs.length<2;
   if(docs.length>1){$('#docPick').innerHTML=docs.map((d,i)=>i===cur?'':`<button data-i="${i}" aria-label="Add ${d.name.replace(/[<>&"']/g,'')}"><canvas width="1" height="1"></canvas></button>`).join('');$$('#docPick button').forEach(b=>{const c=b.querySelector('canvas'),t=docs[+b.dataset.i].th;c.width=t.width;c.height=t.height;c.getContext('2d').drawImage(t,0,0)})}
   const L=layers[sel];$('#props').style.display=L?'block':'none';if(!L)return;
@@ -510,9 +510,34 @@ function syncGeo(){$('#cStr').value=adj.straight||0;$('#cStrO').textContent=(adj
 const bgVal=()=>bg.mode==='none'?'transparent':bg.mode==='color'?bg.c1:'';
 const setBgFromGrid=(v,done)=>{if(v==='transparent')bg={...bg,mode:'none'};else bg={...bg,mode:'color',c1:v};syncBg();draw();if(done)commit()};
 const bgGrids=[colorGrid($('#bgGrid'),{value:'transparent',transparent:true,onPick:setBgFromGrid}),colorGrid($('#cBgGrid'),{value:'transparent',transparent:true,onPick:setBgFromGrid})];
-function syncResize(){if(base){$('#rw').value=base.width;$('#rh').value=base.height}}
+function syncResize(){if(base){$('#rw').value=base.width;$('#rh').value=base.height;$('#cvW').value=base.width;$('#cvH').value=base.height}}
 $('#rw').addEventListener('input',e=>{if(base)$('#rh').value=Math.round(e.target.value*base.height/base.width)||''});
 $('#rh').addEventListener('input',e=>{if(base)$('#rw').value=Math.round(e.target.value*base.width/base.height)||''});
+/* canvas size: scale photo and layers together */
+let cvMode='fit';
+function syncCv(){if(base){$('#cvW').value=base.width;$('#cvH').value=base.height}}
+$('#cvSizes').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;$('#cvW').value=b.dataset.w;$('#cvH').value=b.dataset.h;$$('#cvSizes .chip').forEach(c=>c.classList.toggle('on',c===b))});
+$('#cvMode').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cvMode=b.dataset.m;$$('#cvMode .chip').forEach(c=>c.classList.toggle('on',c===b))});
+['#cvW','#cvH'].forEach(s=>$(s).addEventListener('input',()=>$$('#cvSizes .chip').forEach(c=>c.classList.remove('on'))));
+$('#cvApply').addEventListener('click',()=>{
+  if(!base)return;const W=Math.round(+$('#cvW').value),H=Math.round(+$('#cvH').value);
+  if(!(W>=16&&H>=16&&W<=8000&&H<=8000))return toast('Pick a size between 16 and 8000 pixels');
+  const W0=base.width,H0=base.height,s=(cvMode==='fill'?Math.max:Math.min)(W/W0,H/H0),ox=(W-W0*s)/2,oy=(H-H0*s)/2;
+  const f=c=>{const n=cv(W,H),x=cx(n);x.imageSmoothingQuality='high';x.drawImage(c,ox,oy,W0*s,H0*s);return n};
+  layers.forEach(L=>{L.x=(L.x*W0*s+ox)/W;L.y=(L.y*H0*s+oy)/H;scaleLayer(L,W0*s/W)});
+  const nb=f(base),np=pristine===base?nb:f(pristine);setBase(nb,true);pristine=np;resetCrop();commit();draw();syncCv();
+  toast(`Canvas is now ${W} × ${H}`+(cvMode==='fit'&&(Math.abs(W/H-W0/H0)>.01)?'. Pick a fill color above for the empty space.':''));
+});
+/* turn the main photo into a movable layer */
+function photoToLayer(){
+  if(!base)return;const W=base.width,H=base.height,t=trim(layer(base,W,H,adj,7));
+  if(!t)return toast('The photo is empty already. Everything is in layers.');
+  layers.unshift({type:'image',img:t.c,x:(t.x+t.w/2)/W,y:(t.y+t.h/2)/H,w:t.w/W,rot:0,op:1,hide:false,shadow:false,name:'Main photo'});
+  const bl=cv(W,H);bl._blank=true;setBase(bl,true);adj={...A0};sel=0;commit();setTab('layers');syncUI();draw();
+  toast('The photo is now a layer. Drag it, or use the corners to resize.');
+}
+$('#toLayer').addEventListener('click',photoToLayer);
+
 $('#rApply').addEventListener('click',()=>{
   if(!base)return;const w=Math.round(+$('#rw').value),h=Math.round(+$('#rh').value);
   if(!(w>0&&h>0&&w<=8000&&h<=8000))return toast('Pick a size between 1 and 8000 pixels');

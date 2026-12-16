@@ -312,7 +312,16 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
       <h3>Rotate and flip</h3>
       <div class="row"><button class="btn" id="rotL">Rotate left</button><button class="btn" id="rotR">Rotate right</button></div>
       <div class="row" style="margin-top:8px"><button class="btn" id="flipH">Flip sideways</button><button class="btn" id="flipV">Flip upside down</button></div>
-      <h3>Resize</h3>
+      <h3>Canvas size <span style="font-weight:400">· photo and layers together</span></h3>
+      <div class="chips" id="cvSizes"><button class="chip" data-w="1080" data-h="1080">Square</button><button class="chip" data-w="1080" data-h="1350">Portrait 4:5</button><button class="chip" data-w="1080" data-h="1920">Story 9:16</button><button class="chip" data-w="1920" data-h="1080">Wide 16:9</button><button class="chip" data-w="1280" data-h="720">YouTube</button><button class="chip" data-w="1500" data-h="500">Banner 3:1</button></div>
+      <div class="grid2" style="margin-top:10px"><label class="field">Width<input class="inp" type="number" id="cvW" min="16" max="8000"></label><label class="field">Height<input class="inp" type="number" id="cvH" min="16" max="8000"></label></div>
+      <div class="chips" id="cvMode" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="chip on" data-m="fit">Fit everything</button><button class="chip" data-m="fill">Fill the canvas</button></div>
+      <p class="note">Fit keeps everything visible and fills the extra space with the color above. Fill zooms in so there's no empty space.</p>
+      <div class="row" style="margin-top:8px"><button class="btn pri" id="cvApply">Change canvas size</button></div>
+      <h3>Move and resize the photo</h3>
+      <button class="btn" id="toLayer" style="width:100%">Make the photo a layer</button>
+      <p class="note">The photo then gets corner handles like any layer: drag, resize, rotate, or put it behind other layers.</p>
+      <h3>Resize <span style="font-weight:400">· same shape, new pixel size</span></h3>
       <div class="grid2"><label class="field">Width<input class="inp" type="number" id="rw" min="1"></label><label class="field">Height<input class="inp" type="number" id="rh" min="1"></label></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="rApply">Resize photo</button></div>
     </div>
@@ -606,8 +615,8 @@ input[type=color]{width:46px;height:42px;border:1px solid var(--line);border-rad
 </div>
 <div id="toast" role="status"></div>
 
-<script src="js/photo.js?v=1797415518"></script>
-<script src="js/video.js?v=1797415518"></script>
-<script src="js/projects.js?v=1797415518"></script>
+<script src="js/photo.js?v=1797415692"></script>
+<script src="js/video.js?v=1797415692"></script>
+<script src="js/projects.js?v=1797415692"></script>
 </body>
 </html>
